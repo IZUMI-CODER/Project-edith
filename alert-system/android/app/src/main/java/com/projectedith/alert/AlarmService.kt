@@ -22,102 +22,84 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.util.Log
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import java.io.File
 import kotlin.concurrent.thread
 
 /**
- * Rings until dismissed (or for MAX_RING_MS). Plays on the alarm stream, which the
- * silent/vibrate switch doesn't mute, turns that stream to max, and with Do Not Disturb
- * access lets alarms through DND for as long as it rings. Everything is restored after.
+ * Rings until answered, stopped by the sender, or out of time. Plays on the alarm stream,
+ * which the silent switch doesn't mute, turns that stream to max, and with Do Not Disturb
+ * access lets alarms through for as long as it rings. Everything is put back after.
+ *
+ * It tells the family "ringing" only once the speaker is really playing.
  */
 class AlarmService : Service() {
 
     companion object {
-        const val ACTION_START = "com.projectedith.alert.START"
-        const val ACTION_STOP = "com.projectedith.alert.STOP"
-        const val EXTRA_VOICE_ID = "voice_id"
-        const val ACTION_REPLAY_VOICE = "com.projectedith.alert.REPLAY_VOICE"
+        private const val ACTION_START = "com.projectedith.alert.START"
+        private const val ACTION_ANSWER = "com.projectedith.alert.ANSWER"
+        private const val ACTION_REPLAY_VOICE = "com.projectedith.alert.REPLAY_VOICE"
+        private const val EXTRA_REPLY = "reply"
+        private const val SOUND_BEFORE_VOICE_MS = 5000L
+        private const val WAIT_FOR_VOICE_MS = 25_000L
+        private const val CHECK_SOUND_MS = 400L
+        private const val TAG = "AlarmService"
+
+        const val REPLY_OK = "ok"
+        const val REPLY_COMING = "coming"
+
+        /** The alert ringing right now, if any. */
+        @Volatile
+        var current: Alert? = null
+            private set
 
         /** True once a voice message has downloaded and can be replayed. */
         @Volatile
         var voiceReady = false
             private set
 
-        fun replayVoice(ctx: Context) {
-            runCatching { ctx.startService(Intent(ctx, AlarmService::class.java).setAction(ACTION_REPLAY_VOICE)) }
-        }
-        private const val CHIME_BEFORE_VOICE_MS = 5000L
-        private const val WAIT_FOR_VOICE_MS = 20_000L
-        const val ACTION_DISMISS = "com.projectedith.alert.DISMISS"
-        private const val MAX_RING_MS = 10 * 60 * 1000L
-        private const val TAG = "AlarmService"
+        /** The alert screen, watching for a different alert or the end of this one. */
+        var onChange: ((Alert?) -> Unit)? = null
 
-        private val http by lazy { OkHttpClient() }
-
-        @Volatile
-        var isRinging = false
-            private set
-
-        @Volatile
-        var current: AlertInfo? = null
-            private set
-
-        /** Set by AlertActivity so it can close when the alarm stops from anywhere. */
-        var onStopped: (() -> Unit)? = null
-
-        /** Starts ringing; returns what happened, for the diagnostics line. */
-        fun start(ctx: Context, message: String, from: String, sentAt: Long, voiceId: String? = null): String {
-            val info = AlertInfo(message, from, sentAt)
-            val intent = Intent(ctx, AlarmService::class.java)
-                .setAction(ACTION_START)
-                .putExtra(AlertActivity.EXTRA_MESSAGE, message)
-                .putExtra(AlertActivity.EXTRA_FROM, from)
-                .putExtra(AlertActivity.EXTRA_SENT_AT, sentAt)
-                .putExtra(EXTRA_VOICE_ID, voiceId)
-            val already = isRinging
+        fun start(ctx: Context, alert: Alert) {
+            val intent = alert.putInto(Intent(ctx, AlarmService::class.java).setAction(ACTION_START))
             try {
                 ctx.startForegroundService(intent)
-                return if (already) "already ringing, message updated" else "ringing"
             } catch (e: Exception) {
-                // Android 12+ refuses background starts unless the push kept its high
-                // priority. An alarm-clock alarm is always allowed to start the alarm, and
-                // the full-screen notification is a second way in.
-                Log.w(TAG, "foreground start refused, using alarm-clock fallback", e)
-                val viaAlarm = ringViaAlarmClock(ctx, intent, info)
-                Notifications.showFallback(ctx, info)
-                return if (viaAlarm) {
-                    "background start blocked, ringing via alarm clock"
-                } else {
-                    "background start blocked (${e.javaClass.simpleName}), alarm clock not allowed, showed notification"
-                }
+                // Android 12+ may refuse to start this from the background. An alarm-clock
+                // alarm is always allowed to, and the full-screen notification is a third way.
+                Log.w(TAG, "start refused, using the alarm clock", e)
+                val viaClock = ringViaAlarmClock(ctx, intent, alert)
+                Notifications.showFallback(ctx, alert)
+                Prefs.logMore(ctx, if (viaClock) "started by alarm clock" else "Android blocked the alarm")
+                if (!viaClock) Reports.add(ctx, alert, Reports.PROBLEM, problem = "blocked")
             }
         }
 
-        private fun ringViaAlarmClock(ctx: Context, intent: Intent, info: AlertInfo): Boolean {
+        private fun ringViaAlarmClock(ctx: Context, intent: Intent, alert: Alert): Boolean {
             val am = ctx.getSystemService(AlarmManager::class.java)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) return false
             return try {
-                val ring = PendingIntent.getForegroundService(
-                    ctx, 10, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-                )
-                val show = PendingIntent.getActivity(
-                    ctx, 11, AlertActivity.intent(ctx, info, startAlarm = false),
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-                )
+                val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                val ring = PendingIntent.getForegroundService(ctx, 10, intent, flags)
+                val show = PendingIntent.getActivity(ctx, 11, AlertActivity.intent(ctx, alert, startAlarm = false), flags)
                 am.setAlarmClock(AlarmManager.AlarmClockInfo(System.currentTimeMillis() + 1000, show), ring)
                 true
             } catch (e: Exception) {
-                Log.w(TAG, "alarm-clock fallback failed", e)
+                Log.w(TAG, "alarm clock failed", e)
                 false
             }
         }
 
-        /** User dismissed: the chime stops, but a voice message still plays once in full. */
-        fun dismiss(ctx: Context) {
-            runCatching { ctx.startService(Intent(ctx, AlarmService::class.java).setAction(ACTION_DISMISS)) }
-                .onFailure { stop(ctx) }
+        fun answerIntent(ctx: Context, reply: String?): Intent =
+            Intent(ctx, AlarmService::class.java).setAction(ACTION_ANSWER).putExtra(EXTRA_REPLY, reply)
+
+        /** Someone is here: the sound stops, but a voice message still plays once in full. */
+        fun answer(ctx: Context, reply: String?) {
+            runCatching { ctx.startService(answerIntent(ctx, reply)) }.onFailure { stop(ctx) }
+        }
+
+        fun replayVoice(ctx: Context) {
+            runCatching { ctx.startService(Intent(ctx, AlarmService::class.java).setAction(ACTION_REPLAY_VOICE)) }
         }
 
         fun stop(ctx: Context) {
@@ -127,7 +109,6 @@ class AlarmService : Service() {
     }
 
     private val handler = Handler(Looper.getMainLooper())
-    private val timeout = Runnable { stopSelf() }
     private val attrs = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_ALARM)
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -140,117 +121,63 @@ class AlarmService : Service() {
     private var focusRequest: AudioFocusRequest? = null
     private var savedVolume: Int? = null
     private var savedFilter: Int? = null
-    private var voiceClip: VoiceClip? = null
-    private var voiceId: String? = null
-
-    private var dismissed = false
-    private var voiceDue = false // the chime has had its 5 s
-    private var voiceNoted = false
-
-    /**
-     * Chime for 5 s, then the voice message, then chime 5 s, voice, ... until dismissed.
-     * After Dismiss the chime stops and the voice plays once more in full, then all stops.
-     */
-    private val playVoice = Runnable {
-        val clip = voiceClip ?: return@Runnable
-        if (clip.isPlaying) return@Runnable
-        track?.pause()
-        player?.pause()
-        if (!voiceNoted) Prefs.appendNote(this, "voice started")
-        clip.play(attrs, voiceGain()) {
-            if (!voiceNoted) Prefs.appendNote(this, "voice finished")
-            voiceNoted = true
-            onVoiceFinished()
-        }
-    }
-
-    /** Speech is far quieter than a steady chime at the same gain: +20 dB over the slider. */
-    private fun voiceGain() = minOf(1f, Sounds.gain(Prefs.volume(this)) * 10f)
-
-    private val chimeDone = Runnable {
-        voiceDue = true
-        handler.post(playVoice)
-    }
-
-    private fun onVoiceFinished() {
-        if (dismissed) {
-            stopSelf()
-        } else {
-            track?.play()
-            player?.start()
-            handler.postDelayed(playVoice, CHIME_BEFORE_VOICE_MS)
-        }
-    }
-
-    private fun dismissNow() {
-        if (dismissed) return stopSelf() // second Dismiss: stop the voice too
-        dismissed = true
-        handler.removeCallbacks(chimeDone)
-        handler.removeCallbacks(playVoice)
-        track?.pause()
-        player?.pause()
-        vibrator?.cancel()
-        onStopped?.invoke() // close the alert screen
-        val clip = voiceClip
-        when {
-            clip != null && clip.isPlaying -> Unit // let it finish, then stop
-            clip != null -> handler.post(playVoice)
-            voiceId != null -> handler.postDelayed(timeout, WAIT_FOR_VOICE_MS) // still downloading
-            else -> stopSelf()
-        }
-    }
+    private var voice: VoiceClip? = null
+    private var voiceFor: String? = null
+    private var voiceDue = false
+    private var answered = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_REPLAY_VOICE) {
-            if (isRinging) handler.post(playVoice)
-            return START_NOT_STICKY
+        when (intent?.action) {
+            ACTION_START -> Alert.from(intent)?.let { ring(it) } ?: stopSelf()
+            ACTION_ANSWER -> if (current != null) answer(intent.getStringExtra(EXTRA_REPLY)) else stopSelf()
+            ACTION_REPLAY_VOICE -> if (current != null) handler.post(playVoice) else stopSelf()
+            else -> stopSelf()
         }
-        if (intent?.action == ACTION_DISMISS) {
-            if (isRinging) dismissNow() else stopSelf()
-            return START_NOT_STICKY
+        return START_NOT_STICKY
+    }
+
+    private fun ring(alert: Alert) {
+        val before = current
+        val busy = before != null && !answered && alert.kind.weight < before.kind.weight
+        show(if (busy) before!! else alert)
+        if (busy) {
+            // Never let "come here" or a test talk over an emergency.
+            Notifications.showMissed(this, alert)
+            return
         }
-        if (intent?.action != ACTION_START) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
-        val info = AlertInfo(
-            intent.getStringExtra(AlertActivity.EXTRA_MESSAGE).orEmpty().ifBlank { "EMERGENCY ALERT" },
-            intent.getStringExtra(AlertActivity.EXTRA_FROM).orEmpty(),
-            intent.getLongExtra(AlertActivity.EXTRA_SENT_AT, System.currentTimeMillis()),
-        )
-        current = info
-        Notifications.ensureChannel(this)
-        val notification = Notifications.build(this, info, startAlarm = false)
+        if (before == null) takeOverSound() else silence()
+        current = alert
+        answered = false
+        voiceDue = false
+        startSound(alert.kind)
+        startVibrating(alert.kind)
+        handler.postDelayed(confirmRinging(alert, 5), CHECK_SOUND_MS)
+        handler.postDelayed(outOfTime, alert.kind.ringMs)
+        handler.postDelayed(soundDone, SOUND_BEFORE_VOICE_MS)
+        if (alert.hasVoice) loadVoice(alert)
+        onChange?.invoke(alert)
+    }
+
+    private fun show(alert: Alert) {
+        val notification = Notifications.ringing(this, alert, startAlarm = false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(Notifications.ALARM_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
         } else {
             startForeground(Notifications.ALARM_ID, notification)
         }
-        if (dismissed) {
-            // A new alert arrived while the last voice message was finishing: ring again.
-            dismissed = false
-            track?.play()
-            player?.start()
-        }
-        if (!isRinging) startRinging()
-        intent.getStringExtra(EXTRA_VOICE_ID)?.let { if (it != voiceId) loadVoice(it) }
-        handler.removeCallbacks(timeout)
-        handler.postDelayed(timeout, MAX_RING_MS)
-        return START_NOT_STICKY
     }
 
-    private fun startRinging() {
-        isRinging = true
+    // ---- sound ----
+
+    private fun takeOverSound() {
         val audio = getSystemService(AudioManager::class.java)
         val nm = getSystemService(NotificationManager::class.java)
-
         if (nm.isNotificationPolicyAccessGranted && alarmsBlockedByDnd(nm)) {
             savedFilter = nm.currentInterruptionFilter
             nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALARMS)
         }
-
         try {
             savedVolume = audio.getStreamVolume(AudioManager.STREAM_ALARM)
             audio.setStreamVolume(AudioManager.STREAM_ALARM, audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0)
@@ -258,71 +185,175 @@ class AlarmService : Service() {
             Log.w(TAG, "could not raise alarm volume", e)
             savedVolume = null
         }
-
         focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
             .setAudioAttributes(attrs)
             .build()
             .also { audio.requestAudioFocus(it) }
+        wakeLock = getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "edith:alarm")
+            .apply { acquire(Kind.EMERGENCY.ringMs + 60_000) }
+    }
 
+    private fun startSound(kind: Kind) {
         try {
-            track = Sounds.create(attrs, Prefs.sound(this), Sounds.gain(Prefs.volume(this))).also { it.play() }
+            track = Sounds.create(attrs, Sounds.forKind(this, kind), Sounds.volumeFor(this, kind)).also { it.play() }
         } catch (e: Exception) {
-            Log.w(TAG, "siren failed, falling back to the system alarm sound", e)
-            try {
-                player = MediaPlayer().apply {
-                    setAudioAttributes(attrs)
-                    setDataSource(this@AlarmService, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM))
-                    isLooping = true
-                    Sounds.gain(Prefs.volume(this@AlarmService)).let { setVolume(it, it) }
-                    prepare()
-                    start()
-                }
-            } catch (e2: Exception) {
-                Log.e(TAG, "no alarm sound available", e2)
+            Log.w(TAG, "own sound failed", e)
+            useSystemSound(kind)
+        }
+    }
+
+    private fun useSystemSound(kind: Kind) {
+        player = try {
+            MediaPlayer().apply {
+                setAudioAttributes(attrs)
+                setDataSource(this@AlarmService, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM))
+                isLooping = true
+                Sounds.volumeFor(this@AlarmService, kind).let { setVolume(it, it) }
+                prepare()
+                start()
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "no alarm sound available", e)
+            null
+        }
+    }
+
+    /** Reports "ringing" once sound is coming out, not when it was merely asked for. */
+    private fun confirmRinging(alert: Alert, triesLeft: Int, triedSystemSound: Boolean = false): Runnable = Runnable {
+        if (current !== alert || answered) return@Runnable
+        val playing = (track?.playbackHeadPosition ?: 0) > 0 || player?.isPlaying == true
+        when {
+            playing -> {
+                Prefs.logMore(this, "ringing")
+                Reports.add(this, alert, Reports.RINGING)
+            }
+            triesLeft > 0 -> handler.postDelayed(confirmRinging(alert, triesLeft - 1, triedSystemSound), CHECK_SOUND_MS)
+            !triedSystemSound -> {
+                if (player == null) useSystemSound(alert.kind)
+                handler.postDelayed(confirmRinging(alert, 3, triedSystemSound = true), CHECK_SOUND_MS)
+            }
+            else -> {
+                Prefs.logMore(this, "no sound came out")
+                Reports.add(this, alert, Reports.PROBLEM, problem = "silent")
             }
         }
+    }
 
+    private fun startVibrating(kind: Kind) {
         val v = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             getSystemService(VibratorManager::class.java).defaultVibrator
         } else {
             getSystemService(Vibrator::class.java)
         }
+        val pattern = when (kind) {
+            Kind.EMERGENCY -> longArrayOf(0, 900, 250)
+            Kind.CALL -> longArrayOf(0, 180, 160, 180, 1880)
+            Kind.TEST -> longArrayOf(0, 120, 2880)
+        }
         // Deprecated on API 33, but the AudioAttributes overload is what marks it as an alarm buzz.
-        v.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 800, 400), 0), attrs)
+        @Suppress("DEPRECATION")
+        v.vibrate(VibrationEffect.createWaveform(pattern, 0), attrs)
         vibrator = v
-
-        wakeLock = getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "edith:alarm")
-            .apply { acquire(MAX_RING_MS + 60_000) }
-
-        voiceDue = false
-        handler.postDelayed(chimeDone, CHIME_BEFORE_VOICE_MS)
     }
 
-    /** Downloads the voice message (kept by the website for 15 min) while the chime plays. */
-    private fun loadVoice(id: String) {
-        voiceId = id
-        voiceNoted = false
-        val topic = Prefs.topic(this) ?: return
-        val base = BuildConfig.SERVER_URL.trimEnd('/')
-        if (base.isBlank()) return Prefs.appendNote(this, "voice: no server address in this build")
+    /** Stops everything belonging to the current alert, ready for another. */
+    private fun silence() {
+        handler.removeCallbacksAndMessages(null)
+        voice?.cancel()
+        voice = null
+        voiceFor = null
+        voiceReady = false
+        track?.run { runCatching { stop() }; release() }
+        track = null
+        player?.run { runCatching { stop() }; release() }
+        player = null
+        vibrator?.cancel()
+    }
+
+    private val outOfTime = Runnable {
+        val alert = current ?: return@Runnable stopSelf()
+        if (!answered && alert.kind != Kind.TEST && alert.id.isNotEmpty()) {
+            Prefs.logMore(this, "nobody answered")
+            Reports.add(this, alert, Reports.PROBLEM, problem = "no_answer")
+            Notifications.showMissed(this, alert)
+        }
+        stopSelf()
+    }
+
+    // ---- answering ----
+
+    private fun answer(reply: String?) {
+        val alert = current ?: return stopSelf()
+        if (answered) return stopSelf() // a second tap stops the voice message too
+        answered = true
+        Prefs.logMore(this, "answered${reply?.let { ": $it" }.orEmpty()}")
+        Reports.add(this, alert, Reports.DISMISSED)
+        if (reply != null) Reports.add(this, alert, Reports.REPLIED, reply = reply)
+        handler.removeCallbacksAndMessages(null)
+        track?.pause()
+        player?.pause()
+        vibrator?.cancel()
+        onChange?.invoke(null)
+        val clip = voice
+        when {
+            clip != null && clip.isPlaying -> Unit // let it finish, then stop
+            clip != null -> handler.post(playVoice)
+            voiceFor != null -> handler.postDelayed(giveUp, WAIT_FOR_VOICE_MS) // still downloading
+            else -> stopSelf()
+        }
+    }
+
+    private val giveUp = Runnable { stopSelf() }
+
+    // ---- voice message: sound for 5 s, voice, sound, voice, ... until answered ----
+
+    private val soundDone = Runnable {
+        voiceDue = true
+        playNow()
+    }
+
+    private val playVoice = Runnable { playNow() }
+
+    private fun playNow() {
+        val clip = voice ?: return
+        if (clip.isPlaying) return
+        track?.pause()
+        player?.pause()
+        // Speech is far quieter than a steady tone at the same gain: +20 dB over the slider.
+        val gain = minOf(1f, Sounds.volumeFor(this, current?.kind ?: Kind.CALL) * 10f)
+        clip.play(attrs, gain) {
+            if (clip !== voice) return@play
+            if (answered) {
+                stopSelf()
+            } else {
+                track?.play()
+                player?.start()
+                handler.postDelayed(playVoice, SOUND_BEFORE_VOICE_MS)
+            }
+        }
+    }
+
+    private fun loadVoice(alert: Alert) {
+        voiceFor = alert.id
+        val key = Prefs.key(this) ?: return
         val file = File(cacheDir, "voice-message")
         thread(name = "edith-voice") {
-            repeat(3) { attempt ->
+            // The sender's alert doesn't wait for the recording to upload, so it may not be there yet.
+            repeat(12) { attempt ->
+                if (voiceFor != alert.id) return@thread
                 try {
-                    val request = Request.Builder().url("$base/api/voice/$id?topic=$topic").build()
-                    http.newCall(request).execute().use { r ->
+                    Server.http.newCall(Server.request("/phone/voice/${alert.id}", key).build()).execute().use { r ->
                         check(r.isSuccessful) { "HTTP ${r.code}" }
                         file.outputStream().use { out -> r.body!!.byteStream().copyTo(out) }
                     }
-                    Prefs.appendNote(this, "voice downloaded (${file.length() / 1024} KB)")
-                    handler.post { if (voiceId == id && isRinging) startVoice(file) }
+                    handler.post { if (voiceFor == alert.id) voiceArrived(file) }
                     return@thread
                 } catch (e: Exception) {
-                    Log.w(TAG, "voice download attempt ${attempt + 1} failed", e)
-                    if (attempt == 2) {
-                        Prefs.appendNote(this, "voice download failed (${e.message})")
-                        handler.post { if (dismissed) stopSelf() }
+                    Log.w(TAG, "voice download ${attempt + 1}", e)
+                    if (attempt == 11) {
+                        Prefs.logMore(this, "voice message didn't download (${e.message})")
+                        handler.post { if (answered) stopSelf() }
                     }
                     Thread.sleep(2000)
                 }
@@ -330,26 +361,20 @@ class AlarmService : Service() {
         }
     }
 
-    private fun startVoice(file: File) {
-        voiceClip?.cancel()
-        voiceClip = try {
+    private fun voiceArrived(file: File) {
+        voice = try {
             VoiceClip.load(file)
         } catch (e: Exception) {
             Log.w(TAG, "can't read voice message", e)
-            Prefs.appendNote(this, "voice can't be read (${e.javaClass.simpleName})")
             null
         }
-        val clip = voiceClip
-        if (clip == null) {
-            if (dismissed) stopSelf()
-            return
-        }
+        file.delete() // it's in memory now; nothing is kept on the phone
+        val clip = voice ?: return if (answered) stopSelf() else Unit
         voiceReady = true
-        Prefs.appendNote(this, "voice ready: ${clip.description}")
-        if (voiceDue || dismissed) {
-            handler.removeCallbacks(timeout)
+        Prefs.logMore(this, "voice message ready, ${clip.description}")
+        if (voiceDue || answered) {
+            handler.removeCallbacks(giveUp)
             handler.post(playVoice)
-            if (!dismissed) handler.postDelayed(timeout, MAX_RING_MS)
         }
     }
 
@@ -362,26 +387,15 @@ class AlarmService : Service() {
     }
 
     override fun onDestroy() {
-        handler.removeCallbacks(timeout)
-        handler.removeCallbacks(playVoice)
-        handler.removeCallbacks(chimeDone)
-        dismissed = false
-        voiceClip?.cancel()
-        voiceClip = null
-        voiceId = null
-        voiceReady = false
-        track?.run { runCatching { stop() }; release() }
-        player?.run { runCatching { stop() }; release() }
-        vibrator?.cancel()
+        silence()
         val audio = getSystemService(AudioManager::class.java)
         savedVolume?.let { runCatching { audio.setStreamVolume(AudioManager.STREAM_ALARM, it, 0) } }
         focusRequest?.let { audio.abandonAudioFocusRequest(it) }
         val nm = getSystemService(NotificationManager::class.java)
         savedFilter?.let { if (nm.isNotificationPolicyAccessGranted) runCatching { nm.setInterruptionFilter(it) } }
         wakeLock?.let { if (it.isHeld) it.release() }
-        isRinging = false
         current = null
-        onStopped?.invoke()
+        onChange?.invoke(null)
         super.onDestroy()
     }
 }

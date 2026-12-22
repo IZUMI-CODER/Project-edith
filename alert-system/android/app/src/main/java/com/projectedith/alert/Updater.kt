@@ -47,7 +47,7 @@ object Updater {
                 checkAndInstall(app)
             } catch (e: Exception) {
                 Log.w(TAG, "update failed", e)
-                status = "Update check failed (${e.message})"
+                status = app.getString(R.string.update_failed, e.message.orEmpty())
             } finally {
                 busy.set(false)
             }
@@ -55,23 +55,23 @@ object Updater {
     }
 
     private fun checkAndInstall(ctx: Context) {
-        if (AlarmService.isRinging) {
-            status = "Will check for updates after the alarm"
+        if (AlarmService.current != null) {
+            status = ctx.getString(R.string.update_later)
             Prefs.setLastUpdateCheck(ctx, 0)
             return
         }
-        status = "Checking for updates…"
+        status = ctx.getString(R.string.update_checking)
         val info = client.newCall(Request.Builder().url(BuildConfig.UPDATE_URL).build()).execute().use { r ->
             check(r.isSuccessful) { "HTTP ${r.code}" }
             JSONObject(r.body!!.string())
         }
         val latest = info.getInt("versionCode")
         if (latest <= BuildConfig.VERSION_CODE) {
-            status = "Up to date (build ${BuildConfig.VERSION_CODE})"
+            status = ctx.getString(R.string.up_to_date)
             return
         }
 
-        status = "Downloading update (build $latest)…"
+        status = ctx.getString(R.string.update_downloading)
         val installer = ctx.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(ctx.packageName)
@@ -100,7 +100,7 @@ object Updater {
             runCatching { installer.abandonSession(sessionId) }
             throw e
         }
-        status = "Installing update (build $latest)…"
+        status = ctx.getString(R.string.update_installing)
     }
 
     /** Android wants the user to approve this install: ask with a notification. */
@@ -108,7 +108,7 @@ object Updater {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CHANNEL_ID) == null) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "App updates", NotificationManager.IMPORTANCE_DEFAULT),
+                NotificationChannel(CHANNEL_ID, ctx.getString(R.string.channel_updates), NotificationManager.IMPORTANCE_DEFAULT),
             )
         }
         confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -119,8 +119,8 @@ object Updater {
             NOTIFICATION_ID,
             Notification.Builder(ctx, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_alert)
-                .setContentTitle("Edith Alert update ready")
-                .setContentText("Tap to install the new version.")
+                .setContentTitle(ctx.getString(R.string.update_ready_title))
+                .setContentText(ctx.getString(R.string.update_ready_text))
                 .setContentIntent(tap)
                 .setAutoCancel(true)
                 .build(),
@@ -141,12 +141,12 @@ class UpdateReceiver : BroadcastReceiver() {
                     @Suppress("DEPRECATION")
                     intent.getParcelableExtra(Intent.EXTRA_INTENT)
                 }
-                Updater.status = "Update downloaded: tap the notification to install"
+                Updater.status = context.getString(R.string.update_tap)
                 confirm?.let { Updater.askToConfirm(context, it) }
             }
-            PackageInstaller.STATUS_SUCCESS -> Updater.status = "Updated"
+            PackageInstaller.STATUS_SUCCESS -> Updater.status = context.getString(R.string.up_to_date)
             else -> Updater.status =
-                "Update failed (${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "unknown"})"
+                context.getString(R.string.update_failed, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty())
         }
     }
 }

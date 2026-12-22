@@ -3,10 +3,7 @@ package com.projectedith.alert
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
-import android.media.AudioManager
 import android.media.AudioTrack
-import android.os.Handler
-import android.os.Looper
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.min
@@ -17,7 +14,17 @@ import kotlin.math.sin
 object Sounds {
     private const val RATE = 44100
 
-    val CHOICES = listOf("chime" to "Chime (gentle)", "beeps" to "Beeps", "siren" to "Siren")
+    /** What "come here" can sound like. The siren isn't offered: it always means an emergency. */
+    val CHOICES = listOf("chime" to R.string.sound_chime, "beeps" to R.string.sound_beeps)
+
+    fun forKind(ctx: Context, kind: Kind): String = when (kind) {
+        Kind.EMERGENCY -> "siren"
+        Kind.TEST -> "test"
+        Kind.CALL -> Prefs.sound(ctx)
+    }
+
+    fun volumeFor(ctx: Context, kind: Kind): Float =
+        gain(if (kind == Kind.EMERGENCY) Prefs.emergencyVolume(ctx) else Prefs.volume(ctx))
 
     /** Slider 5..100 % -> gain on a -40..0 dB curve, so each step sounds even. */
     fun gain(percent: Int): Float = 10.0.pow(-40.0 * (1 - percent.coerceIn(5, 100) / 100.0) / 20).toFloat()
@@ -26,6 +33,7 @@ object Sounds {
         val samples = when (sound) {
             "beeps" -> beeps()
             "siren" -> siren()
+            "test" -> testTone()
             else -> chime()
         }
         val track = AudioTrack.Builder()
@@ -47,22 +55,6 @@ object Sounds {
         track.setLoopPoints(0, samples.size, -1)
         track.setVolume(gain)
         return track
-    }
-
-    /** Plays [sound] for 3 s exactly as an alert would (alarm stream at max), then restores. */
-    fun preview(ctx: Context, sound: String, gain: Float) {
-        val audio = ctx.getSystemService(AudioManager::class.java)
-        val before = audio.getStreamVolume(AudioManager.STREAM_ALARM)
-        runCatching { audio.setStreamVolume(AudioManager.STREAM_ALARM, audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0) }
-        val attrs = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ALARM)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
-        val track = runCatching { create(attrs, sound, gain).also { it.play() } }.getOrNull()
-        Handler(Looper.getMainLooper()).postDelayed({
-            track?.run { runCatching { stop() }; release() }
-            runCatching { audio.setStreamVolume(AudioManager.STREAM_ALARM, before, 0) }
-        }, 3000)
     }
 
     /** "Ding-dong": two soft bell tones (E5 then C5) with a pause, 2.4 s loop. */
@@ -95,6 +87,14 @@ object Sounds {
                 out[start + i] = 0.8 * edge * sin(2 * PI * 880 * t)
             }
         }
+        return toPcm(out)
+    }
+
+    /** Two plain rising notes, then a long gap; 3 s loop. Used for nothing but tests. */
+    private fun testTone(): ShortArray {
+        val out = DoubleArray(RATE * 3)
+        bell(out, 0.0, 440.0)
+        bell(out, 0.35, 587.33)
         return toPcm(out)
     }
 

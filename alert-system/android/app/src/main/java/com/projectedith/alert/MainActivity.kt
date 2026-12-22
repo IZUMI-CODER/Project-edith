@@ -4,83 +4,80 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
-import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.PowerManager
 import android.provider.Settings
 import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.SeekBar
 import android.widget.TextView
-import android.widget.Toast
-import com.google.firebase.messaging.FirebaseMessaging
+import kotlin.concurrent.thread
 
-/** Pairing and the one-time permission checklist. */
+/** Connecting to a family, the settings that let an alarm through, and how it sounds. */
 class MainActivity : Activity() {
 
-    private lateinit var status: TextView
-    private lateinit var codeInput: EditText
-    private lateinit var pairButton: Button
+    /** One setting that can stop an alarm: what it is, why it matters, and where to change it. */
+    private class Check(val key: String, val title: Int, val why: Int, val fix: () -> Unit)
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
-        status = findViewById(R.id.status)
-        codeInput = findViewById(R.id.codeInput)
-        pairButton = findViewById(R.id.pair)
-
-        pairButton.setOnClickListener { pair() }
-        findViewById<Button>(R.id.unpair).setOnClickListener { confirmUnpair() }
-        findViewById<Button>(R.id.test).setOnClickListener {
-            AlarmService.start(this, "This is a test alarm", "", System.currentTimeMillis())
-        }
-        findViewById<Button>(R.id.notif).setOnClickListener {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-            }
-        }
-        findViewById<Button>(R.id.fullscreen).setOnClickListener {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                open(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:$packageName")))
-            }
-        }
-        findViewById<Button>(R.id.dnd).setOnClickListener {
-            open(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
-        }
-        findViewById<Button>(R.id.battery).setOnClickListener { requestBatteryExemption() }
-        findViewById<Button>(R.id.installPerm).setOnClickListener {
-            open(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
-        }
-        findViewById<Button>(R.id.checkUpdate).setOnClickListener { Updater.maybeCheck(this, force = true) }
-        setUpSoundControls()
-
-        // Re-assert the subscription on every launch; it is idempotent.
-        Prefs.topic(this)?.let { topic ->
-            FirebaseMessaging.getInstance().subscribeToTopic(topic).addOnCompleteListener { task ->
-                if (!task.isSuccessful) {
-                    Toast.makeText(this, "Can't reach Google's push service: ${task.exception?.message}", Toast.LENGTH_LONG).show()
-                }
-            }
-        }
+    private val checks by lazy {
+        listOf(
+            Check("notifications", R.string.check_notifications, R.string.check_notifications_why) { askForNotifications() },
+            Check("battery", R.string.check_battery, R.string.check_battery_why) { askForBattery() },
+            Check("fullscreen", R.string.check_fullscreen, R.string.check_fullscreen_why) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) open(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT)
+            },
+            Check("dnd", R.string.check_dnd, R.string.check_dnd_why) {
+                open(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS, withApp = false)
+            },
+            Check("alarms", R.string.check_alarms, R.string.check_alarms_why) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) open(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+            },
+            Check("updates", R.string.check_updates, R.string.check_updates_why) { open(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES) },
+        )
     }
 
     private val handler = Handler(Looper.getMainLooper())
     private val ticker = object : Runnable {
         override fun run() {
-            showLastReceived() // keeps it live while testing
-            showUpdateStatus()
+            showStatus()
             handler.postDelayed(this, 2000)
         }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+        val code = findViewById<EditText>(R.id.code)
+        code.setOnEditorActionListener { _, action, _ ->
+            (action == EditorInfo.IME_ACTION_DONE).also { if (it) connect(code.text.toString()) }
+        }
+        button(R.id.connect) { connect(code.text.toString()) }
+        button(R.id.disconnect) { confirmDisconnect() }
+        button(R.id.reconnect) { confirmDisconnect() }
+        button(R.id.tryCall) { AlarmService.start(this, Alert.sample(Kind.CALL)) }
+        button(R.id.tryEmergency) { AlarmService.start(this, Alert.sample(Kind.EMERGENCY)) }
+        button(R.id.checkUpdate) { Updater.maybeCheck(this, force = true) }
+        button(R.id.showDetails) {
+            findViewById<View>(R.id.details).apply { visibility = if (visibility == View.VISIBLE) View.GONE else View.VISIBLE }
+        }
+        setUpSound()
+        codeFrom(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        codeFrom(intent)
     }
 
     override fun onResume() {
@@ -88,6 +85,10 @@ class MainActivity : Activity() {
         refresh()
         Updater.maybeCheck(this)
         handler.post(ticker)
+        thread(name = "edith-hello") {
+            Pairing.hello(applicationContext)
+            runOnUiThread { if (!isDestroyed) refresh() }
+        }
     }
 
     override fun onPause() {
@@ -97,131 +98,199 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        // After two refusals Android stops asking, so take them to the switch itself.
+        if (Pairing.health(this).optBoolean("notifications").not() && !shouldShowRequestPermissionRationale(permissions.firstOrNull().orEmpty())) {
+            openNotificationSettings()
+        }
         refresh()
     }
 
-    private fun pair() {
-        val raw = codeInput.text.toString()
-        if (!Codes.isValid(raw)) {
-            Toast.makeText(this, "That code isn't right. Check it for typos.", Toast.LENGTH_LONG).show()
-            return
-        }
-        val old = Prefs.topic(this)
-        val topic = Codes.topic(raw)
-        pairButton.isEnabled = false
-        status.text = "Connecting…"
-        FirebaseMessaging.getInstance().subscribeToTopic(topic).addOnCompleteListener { task ->
-            pairButton.isEnabled = true
-            if (task.isSuccessful) {
-                if (old != null && old != topic) FirebaseMessaging.getInstance().unsubscribeFromTopic(old)
-                Prefs.setCode(this, raw)
-                codeInput.setText("")
-                refresh()
-            } else {
-                status.text = "Couldn't connect (${task.exception?.message}). Check the internet and try again."
-            }
-        }
-    }
+    // ---- connecting ----
 
-    private fun confirmUnpair() {
+    /** The site's "Connect this phone" button opens edithalert://pair/CODE. */
+    private fun codeFrom(intent: Intent) {
+        val code = intent.data?.takeIf { it.scheme == "edithalert" }?.lastPathSegment ?: return
+        intent.data = null
+        findViewById<EditText>(R.id.code).setText(code)
+        if (Prefs.key(this) == null || Prefs.removed(this)) return connect(code)
+        // Someone else's link mustn't be able to quietly move this phone to another family.
         AlertDialog.Builder(this)
-            .setMessage("Stop receiving alarms on this phone?")
-            .setPositiveButton("Unpair") { _, _ ->
-                Prefs.topic(this)?.let { FirebaseMessaging.getInstance().unsubscribeFromTopic(it) }
-                Prefs.setCode(this, null)
-                ListenerService.stop(this)
-                refresh()
-            }
-            .setNegativeButton("Cancel", null)
+            .setMessage(getString(R.string.move_question, Prefs.familyName(this)))
+            .setPositiveButton(R.string.move) { _, _ -> connect(code) }
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
-    private fun refresh() {
-        val code = Prefs.code(this)
-        if (code != null) ListenerService.start(this) // idempotent
-        status.text = if (code != null) {
-            "✅ Paired (${Codes.format(code)}). This phone will ring when an alert is sent to it."
-        } else {
-            "Not paired yet. Enter the code from the Edith Alert website."
+    private fun connect(typed: String) {
+        val code = Pairing.clean(typed)
+            ?: return say(if (Pairing.looksOld(typed)) R.string.code_old else R.string.code_wrong_length)
+        say(R.string.connecting)
+        findViewById<Button>(R.id.connect).isEnabled = false
+        thread(name = "edith-pair") {
+            val problem = try {
+                Pairing.connect(applicationContext, code)
+                null
+            } catch (e: Server.Refused) {
+                if (e.status == 429) R.string.code_too_many else if (e.status == 410) R.string.code_used else R.string.site_trouble
+            } catch (e: Exception) {
+                R.string.no_internet
+            }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                findViewById<Button>(R.id.connect).isEnabled = true
+                if (problem != null) say(problem) else {
+                    say(null)
+                    findViewById<EditText>(R.id.code).text.clear()
+                    refresh()
+                }
+            }
         }
-        showLastReceived()
-        findViewById<View>(R.id.pairSection).visibility = if (code == null) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.unpair).visibility = if (code != null) View.VISIBLE else View.GONE
-
-        val nm = getSystemService(NotificationManager::class.java)
-        val pm = getSystemService(PowerManager::class.java)
-        setItem(
-            R.id.notif, "Notifications",
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED,
-        )
-        setItem(
-            R.id.fullscreen, "Full-screen alerts",
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || nm.canUseFullScreenIntent(),
-        )
-        setItem(R.id.dnd, "Ring during Do Not Disturb", nm.isNotificationPolicyAccessGranted)
-        setItem(R.id.battery, "Ignore battery saving", pm.isIgnoringBatteryOptimizations(packageName))
-        setItem(R.id.installPerm, "Let the app update itself", packageManager.canRequestPackageInstalls())
     }
 
-    private fun setUpSoundControls() {
+    private fun say(text: Int?) {
+        findViewById<TextView>(R.id.connectStatus).apply {
+            visibility = if (text == null) View.GONE else View.VISIBLE
+            this.text = text?.let { getString(it) }
+        }
+    }
+
+    private fun confirmDisconnect() {
+        AlertDialog.Builder(this)
+            .setMessage(getString(R.string.disconnect_question, Prefs.familyName(this)))
+            .setPositiveButton(R.string.disconnect) { _, _ ->
+                thread(name = "edith-leave") {
+                    Pairing.disconnect(applicationContext)
+                    runOnUiThread { if (!isDestroyed) refresh() }
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    // ---- what's on screen ----
+
+    private fun refresh() {
+        val connected = Prefs.key(this) != null
+        val removed = Prefs.removed(this)
+        if (connected) ListenerService.start(this)
+        visible(R.id.connectSection, !connected)
+        visible(R.id.connectedSection, connected)
+        visible(R.id.removedSection, connected && removed)
+        visible(R.id.checksSection, !removed)
+        showChecks()
+        showStatus()
+    }
+
+    private fun showChecks() {
+        val health = Pairing.health(this)
+        val list = findViewById<ViewGroup>(R.id.checks)
+        list.removeAllViews()
+        for (check in checks) {
+            val done = health.optBoolean(check.key)
+            // This one is nearly always on already; only mention it when it isn't.
+            if (check.key == "alarms" && done) continue
+            addCheck(list, getString(check.title), getString(check.why), done, check.fix)
+        }
+        // These makers have an extra switch that no app can read, so it can't be ticked off.
+        if (Build.MANUFACTURER.lowercase() in setOf("zte", "xiaomi", "redmi", "oppo", "vivo", "realme", "huawei", "honor", "oneplus", "tecno", "infinix")) {
+            addCheck(list, getString(R.string.check_autostart), getString(R.string.check_autostart_why, Build.MANUFACTURER), null) {
+                open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+            }
+        }
+    }
+
+    private fun addCheck(list: ViewGroup, title: String, why: String, done: Boolean?, fix: () -> Unit) {
+        val row = layoutInflater.inflate(R.layout.row_check, list, false)
+        row.findViewById<TextView>(R.id.title).text = title
+        row.findViewById<TextView>(R.id.why).apply { text = why; visibility = if (done == true) View.GONE else View.VISIBLE }
+        row.findViewById<View>(R.id.done).visibility = if (done == true) View.VISIBLE else View.GONE
+        row.findViewById<Button>(R.id.fix).apply {
+            visibility = if (done == true) View.GONE else View.VISIBLE
+            text = getString(if (done == null) R.string.open_settings else R.string.fix)
+            contentDescription = "$text: $title"
+            setOnClickListener { fix() }
+        }
+        list.addView(row)
+    }
+
+    private fun showStatus() {
+        if (Prefs.key(this) != null) {
+            val health = Pairing.health(this)
+            val left = checks.count { !health.optBoolean(it.key) && it.key != "updates" }
+            val removed = Prefs.removed(this)
+            findViewById<TextView>(R.id.status).apply {
+                text = when {
+                    removed -> getString(R.string.removed_title)
+                    left > 0 -> resources.getQuantityString(R.plurals.things_to_fix, left, left)
+                    else -> getString(R.string.status_ready)
+                }
+                setBackgroundColor(getColor(if (removed || left > 0) R.color.attention else R.color.ready))
+            }
+            findViewById<TextView>(R.id.who).text = getString(R.string.who, Prefs.phoneName(this), Prefs.familyName(this))
+            findViewById<TextView>(R.id.line).text =
+                getString(if (Prefs.directStatus == "connected") R.string.line_connected else R.string.line_connecting)
+        }
+        findViewById<TextView>(R.id.version).text = listOfNotNull(
+            getString(R.string.version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE), Updater.status.ifBlank { null },
+        ).joinToString("\n")
+        findViewById<TextView>(R.id.log).text =
+            (listOf("line: ${Prefs.directStatus}") + Prefs.history(this)).joinToString("\n")
+    }
+
+    private fun setUpSound() {
         val group = findViewById<RadioGroup>(R.id.soundGroup)
-        val current = Prefs.sound(this)
         Sounds.CHOICES.forEachIndexed { i, (key, title) ->
             group.addView(RadioButton(this).apply {
                 id = 1000 + i
-                text = title
-                isChecked = key == current
+                setText(title)
+                textSize = 18f
+                minHeight = (48 * resources.displayMetrics.density).toInt()
+                isChecked = key == Prefs.sound(this@MainActivity)
             })
         }
         group.setOnCheckedChangeListener { _, checked ->
             Sounds.CHOICES.getOrNull(checked - 1000)?.let { Prefs.setSound(this, it.first) }
         }
+        slider(R.id.callVolume, Prefs.volume(this)) { Prefs.setVolume(this, it) }
+        slider(R.id.emergencyVolume, Prefs.emergencyVolume(this)) { Prefs.setEmergencyVolume(this, it) }
+    }
 
-        val label = findViewById<TextView>(R.id.volumeLabel)
-        val bar = findViewById<SeekBar>(R.id.volume)
-        bar.progress = Prefs.volume(this)
-        label.text = "Volume: ${bar.progress}%"
-        bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, value: Int, fromUser: Boolean) {
-                label.text = "Volume: $value%"
-                if (fromUser) Prefs.setVolume(this@MainActivity, value)
-            }
-            override fun onStartTrackingTouch(seekBar: SeekBar) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar) {}
-        })
-
-        findViewById<Button>(R.id.preview).setOnClickListener {
-            Sounds.preview(this, Prefs.sound(this), Sounds.gain(Prefs.volume(this)))
+    private fun slider(id: Int, value: Int, save: (Int) -> Unit) {
+        findViewById<SeekBar>(id).apply {
+            progress = value
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar, now: Int, fromUser: Boolean) {
+                    if (fromUser) save(now)
+                }
+                override fun onStartTrackingTouch(bar: SeekBar) = Unit
+                override fun onStopTrackingTouch(bar: SeekBar) = Unit
+            })
         }
     }
 
-    private fun showUpdateStatus() {
-        findViewById<TextView>(R.id.updateStatus).text =
-            "App version: build ${BuildConfig.VERSION_CODE}" + Updater.status.let { if (it.isBlank()) "" else "\n$it" }
+    private fun button(id: Int, action: () -> Unit) = findViewById<Button>(id).setOnClickListener { action() }
+
+    private fun visible(id: Int, yes: Boolean) {
+        findViewById<View>(id).visibility = if (yes) View.VISIBLE else View.GONE
     }
 
-    private fun showLastReceived() {
-        val lines = Prefs.history(this)
-        val link = if (Prefs.code(this) == null) "" else "Direct link to website: ${Prefs.directStatus}\n"
-        findViewById<TextView>(R.id.lastReceived).text = link +
-            if (lines.isEmpty()) "No alerts received on this phone yet."
-            else "Recent alerts (newest first):\n" + lines.joinToString("\n")
+    // ---- the settings screens ----
+
+    private fun askForNotifications() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        else openNotificationSettings()
     }
 
-    private fun setItem(id: Int, label: String, ok: Boolean) {
-        findViewById<Button>(id).apply {
-            text = if (ok) "✓ $label" else "Allow: $label"
-            isEnabled = !ok
-        }
-    }
+    private fun openNotificationSettings() =
+        tryOpen(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
 
-    @SuppressLint("BatteryLife") // sideloaded alarm app: asking directly is the point
-    private fun requestBatteryExemption() {
-        open(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
-    }
+    @SuppressLint("BatteryLife") // an alarm that sleeps is no alarm; asking directly is the point
+    private fun askForBattery() = open(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
 
-    private fun open(intent: Intent) {
+    private fun open(action: String, withApp: Boolean = true) =
+        tryOpen(if (withApp) Intent(action, Uri.parse("package:$packageName")) else Intent(action))
+
+    private fun tryOpen(intent: Intent) {
         try {
             startActivity(intent)
         } catch (e: ActivityNotFoundException) {

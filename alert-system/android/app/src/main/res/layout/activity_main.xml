@@ -5,105 +5,126 @@
     android:fitsSystemWindows="true">
 
     <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:orientation="vertical"
+      android:paddingHorizontal="20dp"
+      android:paddingBottom="40dp">
+
+      <LinearLayout
+        android:id="@+id/connectSection"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="20dp">
+        android:orientation="vertical">
 
         <TextView
-            android:layout_width="wrap_content"
+            style="@style/Heading"
+            android:text="@string/connect_title" />
+
+        <TextView
+            style="@style/Body"
+            android:text="@string/connect_how" />
+
+        <EditText
+            android:id="@+id/code"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="🚨 Edith Alert"
-            android:textSize="26sp"
-            android:textStyle="bold" />
+            android:layout_marginTop="16dp"
+            android:gravity="center"
+            android:hint="@string/code_hint"
+            android:imeOptions="actionDone"
+            android:importantForAutofill="no"
+            android:inputType="textCapCharacters|textNoSuggestions"
+            android:letterSpacing="0.1"
+            android:maxLength="24"
+            android:minHeight="64dp"
+            android:textDirection="ltr"
+            android:textSize="30sp"
+            android:typeface="monospace" />
+
+        <Button
+            android:id="@+id/connect"
+            style="@style/Wide"
+            android:text="@string/connect" />
+
+        <TextView
+            android:id="@+id/connectStatus"
+            style="@style/Body"
+            android:accessibilityLiveRegion="polite"
+            android:textColor="@color/ink"
+            android:visibility="gone" />
+      </LinearLayout>
+
+      <LinearLayout
+        android:id="@+id/connectedSection"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
 
         <TextView
             android:id="@+id/status"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:textSize="16sp" />
+            android:layout_marginHorizontal="-20dp"
+            android:accessibilityLiveRegion="polite"
+            android:paddingHorizontal="20dp"
+            android:paddingVertical="26dp"
+            android:textColor="@color/white"
+            android:textSize="28sp"
+            android:fontFamily="sans-serif-medium" />
 
         <TextView
-            android:id="@+id/lastReceived"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:textSize="13sp" />
+            android:id="@+id/who"
+            style="@style/Body"
+            android:textColor="@color/ink"
+            android:textSize="19sp" />
+
+        <TextView
+            android:id="@+id/line"
+            style="@style/Body" />
+
+      <LinearLayout
+        android:id="@+id/removedSection"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            style="@style/Body"
+            android:text="@string/removed_text" />
+
+        <Button
+            android:id="@+id/reconnect"
+            style="@style/Wide"
+            android:text="@string/enter_new_code" />
+      </LinearLayout>
+      </LinearLayout>
+
+      <LinearLayout
+        android:id="@+id/checksSection"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            style="@style/Heading"
+            android:text="@string/checks_title" />
 
         <LinearLayout
-            android:id="@+id/pairSection"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:orientation="vertical">
-
-            <EditText
-                android:id="@+id/codeInput"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="XXXX-XXXX-XXXX-XXXX"
-                android:importantForAutofill="no"
-                android:inputType="textCapCharacters|textNoSuggestions"
-                android:maxLength="24"
-                android:textSize="22sp"
-                android:typeface="monospace" />
-
-            <Button
-                android:id="@+id/pair"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Pair this phone" />
-        </LinearLayout>
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:text="Setup (tap each one until it has a ✓)"
-            android:textSize="15sp"
-            android:textStyle="bold" />
-
-        <Button
-            android:id="@+id/notif"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp" />
-
-        <Button
-            android:id="@+id/fullscreen"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
-
-        <Button
-            android:id="@+id/dnd"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
-
-        <Button
-            android:id="@+id/battery"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
-
-        <Button
-            android:id="@+id/installPerm"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
-
-        <TextView
+            android:id="@+id/checks"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Samsung, Xiaomi, Oppo, Vivo, Huawei: also open this app's settings and turn on Autostart / set Battery to Unrestricted, or the phone may block alerts while it sleeps."
-            android:textSize="13sp" />
+            android:orientation="vertical" />
+      </LinearLayout>
 
         <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:text="Alarm sound"
-            android:textSize="15sp"
-            android:textStyle="bold" />
+            style="@style/Heading"
+            android:text="@string/sound_title" />
+
+        <TextView
+            style="@style/Body"
+            android:text="@string/sound_about" />
 
         <RadioGroup
             android:id="@+id/soundGroup"
@@ -111,49 +132,76 @@
             android:layout_height="wrap_content" />
 
         <TextView
-            android:id="@+id/volumeLabel"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp" />
+            style="@style/Body"
+            android:text="@string/callVolume" />
 
         <SeekBar
-            android:id="@+id/volume"
+            android:id="@+id/callVolume"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="48dp"
+            android:contentDescription="@string/callVolume"
             android:max="100"
             android:min="5" />
 
         <Button
-            android:id="@+id/preview"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Preview sound (3 seconds)" />
-
-        <Button
-            android:id="@+id/test"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:text="Test the full alarm" />
+            android:id="@+id/tryCall"
+            style="@style/Wide"
+            android:text="@string/try_call" />
 
         <TextView
-            android:id="@+id/updateStatus"
+            style="@style/Body"
+            android:text="@string/emergencyVolume" />
+
+        <SeekBar
+            android:id="@+id/emergencyVolume"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:textSize="13sp" />
+            android:layout_height="48dp"
+            android:contentDescription="@string/emergencyVolume"
+            android:max="100"
+            android:min="60" />
+
+        <Button
+            android:id="@+id/tryEmergency"
+            style="@style/Wide"
+            android:text="@string/try_emergency" />
+
+        <TextView
+            style="@style/Heading"
+            android:text="@string/app_title" />
+
+        <TextView
+            android:id="@+id/version"
+            style="@style/Body" />
 
         <Button
             android:id="@+id/checkUpdate"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Check for updates" />
+            style="@style/Wide"
+            android:text="@string/check_update" />
 
         <Button
-            android:id="@+id/unpair"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:text="Unpair this phone" />
+            android:id="@+id/showDetails"
+            style="@style/Wide"
+            android:text="@string/show_details" />
+
+      <LinearLayout
+        android:id="@+id/details"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/log"
+            style="@style/Body"
+            android:textDirection="ltr"
+            android:textIsSelectable="true"
+            android:textSize="13sp"
+            android:typeface="monospace" />
+
+        <Button
+            android:id="@+id/disconnect"
+            style="@style/Wide"
+            android:text="@string/disconnect" />
+      </LinearLayout>
     </LinearLayout>
 </ScrollView>

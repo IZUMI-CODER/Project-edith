@@ -1,5 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="alert_red">#B91C1C</color>
-    <color name="launcher_bg">#DC2626</color>
+    <color name="emergency">#B80F0A</color>
+    <color name="call">#0E4D64</color>
+    <color name="test">#FFC800</color>
+    <color name="test_ink">#16150F</color>
+    <color name="ready">#1B6B3A</color>
+    <color name="attention">#8A4B00</color>
+    <color name="white">#FFFFFF</color>
+    <color name="page">#FFFFFF</color>
+    <color name="ink">#17191C</color>
+    <color name="ink_soft">#50565E</color>
+    <color name="rule">#C9CDD2</color>
+    <color name="accent">#0E4D64</color>
+    <color name="launcher_bg">#B80F0A</color>
 </resources>

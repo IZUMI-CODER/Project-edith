@@ -1,5 +1,6 @@
 package com.projectedith.alert
 
+import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -18,7 +19,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
@@ -26,12 +26,11 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 /**
- * Always-on foreground service that
+ * Route 1, the direct line. An always-on foreground service that
  *  1. keeps phones with aggressive power managers (ZTE, Xiaomi, ...) from freezing the
  *     app, since Google drops pushes for a frozen app instead of queueing them, and
- *  2. holds a direct WebSocket to the website. The website pings it every 30 s, so Wi-Fi
- *     extenders that silently cut "idle" connections (which breaks Google push) never
- *     see it as idle. Alerts arrive both ways; AlertHandler drops the duplicate.
+ *  2. holds a WebSocket to the site. The site pings it every 30 s, so Wi-Fi extenders that
+ *     silently cut "idle" connections (which breaks Google push) never see it as idle.
  */
 class ListenerService : Service() {
 
@@ -39,13 +38,25 @@ class ListenerService : Service() {
         private const val CHANNEL_ID = "edith_listening"
         private const val NOTIFICATION_ID = 2
         private const val TAG = "ListenerService"
-        private const val SILENCE_LIMIT_MS = 75_000L // server pings every 30 s
+        private const val SILENCE_LIMIT_MS = 75_000L // the site pings every 30 s
         private const val WATCHDOG_MS = 30_000L
+        private const val CHECK_WHILE_ASLEEP_MS = 10 * 60_000L
+        private const val REMOVED_RETRY_MS = 15 * 60_000L
+        private const val PINGS_PER_ANSWER = 4
+        private const val EXTRA_RESTART = "restart"
 
-        fun start(ctx: Context) {
-            if (Prefs.code(ctx) == null) return
+        @Volatile
+        private var running: ListenerService? = null
+
+        fun start(ctx: Context) = launch(ctx, false)
+
+        /** Drops the current line and makes a new one, for a new key. */
+        fun restart(ctx: Context) = launch(ctx, true)
+
+        private fun launch(ctx: Context, restart: Boolean) {
+            if (Prefs.key(ctx) == null) return
             try {
-                ctx.startForegroundService(Intent(ctx, ListenerService::class.java))
+                ctx.startForegroundService(Intent(ctx, ListenerService::class.java).putExtra(EXTRA_RESTART, restart))
             } catch (e: Exception) {
                 Log.w(TAG, "could not start listener", e)
             }
@@ -54,6 +65,9 @@ class ListenerService : Service() {
         fun stop(ctx: Context) {
             ctx.stopService(Intent(ctx, ListenerService::class.java))
         }
+
+        /** Sends over the direct line. False if there isn't one. */
+        fun say(text: String): Boolean = running?.takeIf { it.open }?.socket?.send(text) ?: false
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -61,22 +75,18 @@ class ListenerService : Service() {
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS)
         .build()
-    private var socket: WebSocket? = null
-    private var socketTopic: String? = null
-    private var attempts = 0
+
+    @Volatile private var socket: WebSocket? = null
+    @Volatile private var open = false
     @Volatile private var lastHeard = 0L
+    private var attempts = 0
+    private var pings = 0
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
     private val reconnect = Runnable { connect() }
     private val watchdog = object : Runnable {
         override fun run() {
-            val silentFor = SystemClock.elapsedRealtime() - lastHeard
-            if (socket != null && lastHeard > 0 && silentFor > SILENCE_LIMIT_MS) {
-                Log.i(TAG, "no ping for ${silentFor / 1000}s, reconnecting")
-                connect()
-            } else if (socketTopic != Prefs.topic(this@ListenerService)) {
-                connect() // paired with a different code
-            }
+            checkLine()
             Updater.maybeCheck(this@ListenerService) // no-op unless 6 h have passed
             handler.postDelayed(this, WATCHDOG_MS)
         }
@@ -86,6 +96,7 @@ class ListenerService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        running = this
         val cm = getSystemService(ConnectivityManager::class.java)
         networkCallback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
@@ -97,26 +108,8 @@ class ListenerService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val nm = getSystemService(NotificationManager::class.java)
-        if (nm.getNotificationChannel(CHANNEL_ID) == null) {
-            nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Ready for alerts", NotificationManager.IMPORTANCE_MIN).apply {
-                    description = "Keeps Edith Alert running so alerts can't be missed"
-                    setShowBadge(false)
-                },
-            )
-        }
-        val open = PendingIntent.getActivity(
-            this, 20, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
-        )
-        val notification = Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_alert)
-            .setContentTitle("Edith Alert is ready")
-            .setContentText("This phone will ring when an alert is sent.")
-            .setOngoing(true)
-            .setContentIntent(open)
-            .build()
         try {
+            val notification = notification()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
             } else {
@@ -127,86 +120,159 @@ class ListenerService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (socket == null) connect()
+        if (Prefs.key(this) == null) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (socket == null || intent?.getBooleanExtra(EXTRA_RESTART, false) == true) connect() else checkLine()
+        checkAgainWhileAsleep()
         return START_STICKY
+    }
+
+    private fun notification(): Notification {
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, getString(R.string.channel_ready), NotificationManager.IMPORTANCE_MIN).apply {
+                description = getString(R.string.channel_ready_about)
+                setShowBadge(false)
+            },
+        )
+        val open = PendingIntent.getActivity(this, 20, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        return Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_alert)
+            .setContentTitle(getString(if (Prefs.removed(this)) R.string.removed_title else R.string.ready_title))
+            .setContentText(getString(if (Prefs.removed(this)) R.string.removed_text else R.string.ready_text))
+            .setOngoing(true)
+            .setContentIntent(open)
+            .build()
+    }
+
+    /** A line can die without either end noticing. The missing pings give it away. */
+    private fun checkLine() {
+        val silentFor = SystemClock.elapsedRealtime() - lastHeard
+        // Also covers a connection attempt that never got an answer.
+        if (socket != null && silentFor > SILENCE_LIMIT_MS) {
+            Log.i(TAG, "no ping for ${silentFor / 1000}s, reconnecting")
+            connect()
+        }
+    }
+
+    // The watchdog's timer stops while the phone is in deep sleep. This one doesn't.
+    private fun checkAgainWhileAsleep() {
+        val again = PendingIntent.getBroadcast(
+            this, 40, Intent(this, WakeReceiver::class.java).setAction(WakeReceiver.ACTION_CHECK), PendingIntent.FLAG_IMMUTABLE,
+        )
+        runCatching {
+            getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(
+                AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + CHECK_WHILE_ASLEEP_MS, again,
+            )
+        }
     }
 
     private fun connect() {
         handler.removeCallbacks(reconnect)
         socket?.cancel()
         socket = null
-        val topic = Prefs.topic(this)
-        socketTopic = topic
-        val base = BuildConfig.SERVER_URL.trimEnd('/')
-        if (topic == null || base.isBlank()) {
-            Prefs.directStatus = if (base.isBlank()) "not set up in this build" else "not paired"
-            return
-        }
-        Prefs.directStatus = "connecting…"
-        val url = base.replaceFirst(Regex("^http"), "ws") + "/api/listen?topic=$topic"
-        socket = client.newWebSocket(Request.Builder().url(url).build(), Listener())
+        open = false
+        val key = Prefs.key(this) ?: return stopSelf()
+        Prefs.directStatus = "connecting"
+        lastHeard = SystemClock.elapsedRealtime()
+        val request = Server.request("/phone/listen", key).build()
+        socket = client.newWebSocket(request, Line())
     }
 
-    private fun retryLater() {
-        val delay = minOf(30_000L, 1_000L shl minOf(attempts, 5))
+    private fun retryLater(delay: Long = minOf(30_000L, 1_000L shl minOf(attempts, 5))) {
         attempts++
         handler.removeCallbacks(reconnect)
         handler.postDelayed(reconnect, delay)
     }
 
-    private inner class Listener : WebSocketListener() {
+    private inner class Line : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
             if (webSocket !== socket) return
             attempts = 0
             lastHeard = SystemClock.elapsedRealtime()
-            Prefs.directStatus = "connected ✓"
+            open = true
+            Prefs.directStatus = "connected"
+            setRemoved(false)
+            webSocket.send("hi")
+            Reports.flush(this@ListenerService)
         }
 
         override fun onMessage(webSocket: WebSocket, text: String) {
             if (webSocket !== socket) return
             lastHeard = SystemClock.elapsedRealtime()
-            if (text == "ping") return
-            try {
-                val json = JSONObject(text)
-                val data = json.keys().asSequence().associateWith { json.optString(it) }
-                AlertHandler.handle(this@ListenerService, data, "direct link")
-            } catch (e: Exception) {
-                Log.w(TAG, "bad message", e)
+            when (text) {
+                // Answering now and then lets the site tell a live line from a dead one.
+                "ping" -> if (++pings % PINGS_PER_ANSWER == 0) webSocket.send("hi")
+                "ok" -> Unit
+                else -> try {
+                    val json = JSONObject(text)
+                    if (json.optString("type") == "ack") {
+                        val ids = json.optJSONArray("ids")
+                        Reports.delivered(this@ListenerService, (0 until (ids?.length() ?: 0)).map { ids!!.getString(it) })
+                    } else {
+                        AlertHandler.handle(this@ListenerService, json.keys().asSequence().associateWith { json.optString(it) }, "direct line")
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "bad message", e)
+                }
             }
+        }
+
+        // The site is hanging up, for example because this phone was removed.
+        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+            webSocket.close(1000, null)
+            dropped(webSocket, "closed ($code)")
         }
 
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = dropped(webSocket, "closed ($code)")
 
-        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) =
-            dropped(webSocket, t.javaClass.simpleName)
+        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+            // Only this exact answer means "removed"; anything else may be a passing fault.
+            if (response?.code == 410) dropped(webSocket, "removed", removed = true)
+            else dropped(webSocket, response?.let { "error ${it.code}" } ?: t.javaClass.simpleName)
+        }
 
-        private fun dropped(webSocket: WebSocket, why: String) {
+        private fun dropped(webSocket: WebSocket, why: String, removed: Boolean = false) {
             handler.post {
                 if (webSocket !== socket) return@post
                 socket = null
-                Prefs.directStatus = "reconnecting… ($why)"
-                retryLater()
+                open = false
+                Prefs.directStatus = why
+                if (removed) {
+                    setRemoved(true)
+                    retryLater(REMOVED_RETRY_MS)
+                } else {
+                    retryLater()
+                }
             }
+        }
+
+        private fun setRemoved(removed: Boolean) {
+            if (Prefs.removed(this@ListenerService) == removed) return
+            Prefs.setRemoved(this@ListenerService, removed)
+            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
         }
     }
 
     override fun onDestroy() {
+        running = null
         handler.removeCallbacksAndMessages(null)
         networkCallback?.let { cb -> runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(cb) } }
         socket?.close(1000, "bye")
         socket = null
+        open = false
         Prefs.directStatus = "off"
         super.onDestroy()
     }
 }
 
-/** Brings the listener back after a reboot or an app update. */
-class BootReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        when (intent.action) {
-            Intent.ACTION_BOOT_COMPLETED,
-            Intent.ACTION_MY_PACKAGE_REPLACED,
-            -> ListenerService.start(context)
-        }
+/** Brings the listener back after a reboot or an app update, and checks on it during sleep. */
+class WakeReceiver : BroadcastReceiver() {
+    companion object {
+        const val ACTION_CHECK = "com.projectedith.alert.CHECK"
     }
+
+    override fun onReceive(context: Context, intent: Intent) = ListenerService.start(context)
 }

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="page">#121416</color>
+    <color name="ink">#ECEEF0</color>
+    <color name="ink_soft">#A9B0B8</color>
+    <color name="rule">#3A4047</color>
+    <color name="accent">#7CC4DC</color>
+</resources>

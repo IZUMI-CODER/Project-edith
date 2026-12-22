@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/emergency"
+    android:fillViewport="true">
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/frame"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="30dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="76dp"
+        android:autoSizeMaxTextSize="64sp"
+        android:autoSizeTextType="uniform"
+        android:fontFamily="sans-serif-black"
+        android:gravity="center"
+        android:maxLines="1"
+        android:text="@string/emergency"
+        android:textAllCaps="true"
+        android:textColor="@color/white" />
+
+    <TextView
+        android:id="@+id/message"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:fontFamily="sans-serif-medium"
+        android:gravity="center"
+        android:textColor="@color/white"
+        android:textSize="30sp" />
+
+    <TextView
+        android:id="@+id/details"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:layout_marginBottom="24dp"
+        android:gravity="center"
+        android:textColor="@color/white"
+        android:textSize="19sp" />
+
+    <Button
+        android:id="@+id/coming"
+        style="@style/Answer"
+        android:background="@drawable/answer_light"
+        android:text="@string/on_my_way"
+        android:textColor="@color/emergency" />
+
+    <Button
+        android:id="@+id/ok"
+        style="@style/Answer"
+        android:background="@drawable/answer_light"
+        android:text="@string/im_ok"
+        android:textColor="@color/emergency" />
+
+    <Button
+        android:id="@+id/stop"
+        style="@style/Answer"
+        android:background="@drawable/answer_outline"
+        android:text="@string/stop_sound"
+        android:textColor="@color/white" />
+
+    <Button
+        android:id="@+id/replay"
+        style="@style/Answer"
+        android:background="@drawable/answer_outline"
+        android:minHeight="60dp"
+        android:text="@string/play_again"
+        android:textColor="@color/white"
+        android:textSize="19sp"
+        android:visibility="gone" />
+  </LinearLayout>
+</ScrollView>

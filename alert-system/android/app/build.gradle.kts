@@ -46,6 +46,10 @@ android {
             if (signingFile != null) signingConfig = signingConfigs.getByName("permanent")
         }
     }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true // Robolectric runs the real services and screens
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -60,4 +64,6 @@ dependencies {
     implementation("com.google.firebase:firebase-messaging")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 }

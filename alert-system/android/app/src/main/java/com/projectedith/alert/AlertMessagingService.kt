@@ -1,36 +1,20 @@
 package com.projectedith.alert
 
-import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import kotlin.concurrent.thread
 
+/** Route 2: Google. Reaches the phone when the direct line is down. */
 class AlertMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
-        val topic = Prefs.topic(this)
-        // Skip leftovers from a topic this phone used before re-pairing. Only reject a
-        // clearly different topic, so an unexpected "from" format can't block real alerts.
-        val from = message.from
-        if (topic != null && from != null && from.contains("/topics/") && !from.endsWith("/topics/$topic")) return
-        ListenerService.start(this) // in case the phone stopped it
-
-        // Google downgrades "high" to "normal" for apps whose urgent pushes showed nothing;
-        // a downgraded push can't start the alarm service from the background.
-        AlertHandler.handle(
-            this,
-            message.data,
-            "Google",
-            "${priorityName(message.priority)}/${priorityName(message.originalPriority)} priority",
-        )
+        if (Prefs.key(this) == null) return
+        AlertHandler.handle(this, message.data, if (message.priority == RemoteMessage.PRIORITY_HIGH) "Google" else "Google (slowed)")
+        ListenerService.start(this) // in case the phone had stopped it
     }
 
-    private fun priorityName(p: Int) = when (p) {
-        RemoteMessage.PRIORITY_HIGH -> "high"
-        RemoteMessage.PRIORITY_NORMAL -> "normal"
-        else -> "unknown"
-    }
-
+    /** Google changes a phone's push address now and then; the family needs the new one. */
     override fun onNewToken(token: String) {
-        Prefs.topic(this)?.let { FirebaseMessaging.getInstance().subscribeToTopic(it) }
+        thread(name = "edith-hello") { Pairing.hello(this, token) }
     }
 }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Test builds only: lets the app talk to a copy of the site running on your computer, e.g.
+     gradlew assembleDebug -Pedith.serverUrl=http://10.0.2.2:8787 for an emulator. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:usesCleartextTraffic="true" />
+</manifest>
