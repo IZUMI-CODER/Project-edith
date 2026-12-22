@@ -1,11 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { readPhone, WAIT_FOR_RING_MS } from "../public/app/core/status.js";
-import { createDesk, ARMED_MS } from "../public/app/core/desk.js";
+import { readAlert, readPhone, WAIT_FOR_RING_MS } from "../public/app/core/status.js";
+import { createDesk, SETTLE_MS } from "../public/app/core/desk.js";
 import { Unreachable } from "../public/app/core/api.js";
-import { WORDS } from "../public/app/core/words.js";
+import { OPTIONS, readPrefs } from "../public/app/core/prefs.js";
+import { speak, WORDS } from "../public/app/core/words.js";
 import { stamped } from "../scripts/stamp.mjs";
 
 const core = structuredClone(WORDS); // before office/words.js adds to it
@@ -93,55 +94,10 @@ function setup(t, { post } = {}) {
   return { desk, calls, news: (m) => news(m), posts: () => calls.filter((c) => c.path === "/alerts") };
 }
 
-test("one press on Emergency sends nothing", async (t) => {
+test("one press sends one alert, and a double tap still sends only one", async (t) => {
   const { desk, posts } = setup(t);
   await desk.refresh();
-  desk.arm();
-  t.mock.timers.tick(ARMED_MS - 1);
-  await flush();
-  assert.equal(posts().length, 0);
-});
-
-test("two emergency presses less than half a second apart send nothing", async (t) => {
-  const { desk, posts } = setup(t);
-  await desk.refresh();
-  desk.arm();
-  t.mock.timers.tick(499);
-  desk.fire();
-  await flush();
-  assert.equal(posts().length, 0);
-});
-
-test("two emergency presses more than half a second apart send exactly one emergency", async (t) => {
-  const { desk, posts } = setup(t);
-  await desk.refresh();
-  desk.arm();
-  t.mock.timers.tick(501);
-  desk.fire();
-  desk.fire();
-  await flush();
-  assert.equal(posts().length, 1);
-  assert.equal(posts()[0].input.kind, "emergency");
-});
-
-test("pressing after the emergency cover has closed sends nothing until it is lifted again", async (t) => {
-  const { desk, posts } = setup(t);
-  await desk.refresh();
-  desk.arm();
-  t.mock.timers.tick(ARMED_MS + 1);
-  desk.fire();
-  await flush();
-  assert.equal(posts().length, 0);
-  desk.arm();
-  t.mock.timers.tick(600);
-  desk.fire();
-  await flush();
-  assert.equal(posts().length, 1);
-});
-
-test("Call sends with one press", async (t) => {
-  const { desk, posts } = setup(t);
-  await desk.refresh();
+  desk.send("call");
   desk.send("call");
   await flush();
   assert.equal(posts().length, 1);
@@ -164,6 +120,57 @@ test("a send that is tried again after being unreachable reuses the same id", as
   assert.equal(posts().length, 2);
   assert.equal(posts()[0].input.id, posts()[1].input.id);
   assert.ok(posts()[0].input.id);
+});
+
+test("cancelling while it's still being sent stops it, and it never shows up again", async (t) => {
+  let answer;
+  const { desk, calls, posts } = setup(t, { post: (input, all) => (all.at(-1).path === "/alerts" ? new Promise((r) => { answer = r; }) : {}) });
+  await desk.refresh();
+  desk.send("call");
+  await flush();
+  desk.giveUp();
+  assert.ok(desk.get().sending, "a double tap on the button doesn't cancel");
+  t.mock.timers.tick(SETTLE_MS + 1);
+  desk.giveUp();
+  const { id } = posts()[0].input;
+  answer({ now: Date.now(), alert: { id, at: Date.now(), senderId: "me", phones: [] } });
+  await flush();
+  assert.equal(desk.get().alert, null);
+  assert.equal(calls.filter((c) => c.path === `/alerts/${id}/stop`).length, 2, "once at once, and once it's known to have arrived");
+});
+
+test("the fun lines say ringing or found only when the phone said so", async () => {
+  const { lines, phaseOf } = await import("../public/app/faces/button.js");
+  const w = speak("en");
+  const at = 1_000_000;
+  const phone = (extra) => ({ id: "p1", name: "Leila", confirms: true, sent: at, direct: "sent", push: "sent", ...extra });
+  const say = (talk, extra, later = 0) => {
+    const s = { sending: null, prefs: { talk }, alert: { kind: "call", phones: [phone(extra)] } };
+    const alert = readAlert(s.alert, at + later);
+    return { phase: phaseOf(s, alert), ...lines(s, w, alert, phaseOf(s, alert), at + later) };
+  };
+  for (const talk of ["funny", "dramatic", "football", "plain"]) {
+    for (let ms = 0; ms < 14_000; ms += 1000) {
+      const now = say(talk, {}, ms);
+      assert.equal(now.phase, "find");
+      assert.doesNotMatch(now.say, /ringing|found|reached|on the way|\{/i);
+    }
+    assert.equal(say(talk, { received: at + 500, ringing: at + 900 }, 2000).phase, "ring");
+    assert.match(say(talk, { ringing: at, reply: "coming", replied: at + 9000 }, 9000).say, /Leila/);
+    assert.equal(say(talk, {}, 16_000).say, WORDS.en.no_response, "no jokes when it didn't get through");
+  }
+});
+
+test("saved settings are checked, and ones from the earlier looks are ignored", () => {
+  const p = readPrefs({ face: "night", color: "javascript:", shape: "square", quick: ["a", "", 3] }, "en");
+  assert.deepEqual([p.color, p.shape, p.quick, p.face], ["orange", "square", ["a"], undefined]);
+});
+
+test("every word the screens ask for exists", () => {
+  const files = readdirSync(public_ + "app", { recursive: true }).filter((f) => f.endsWith(".js") && !f.includes("vendor"));
+  const asked = new Set(files.flatMap((f) => [...readFileSync(`${public_}app/${f}`, "utf8").matchAll(/w\.t\("(\w+)"/g)].map((m) => m[1])));
+  for (const [key, all] of Object.entries(OPTIONS)) { asked.add(key === "text" ? "text_size" : `look_${key}`); for (const v of all) asked.add(`${key}_${v}`); }
+  assert.deepEqual([...asked].filter((k) => !(k in WORDS.en)), []);
 });
 
 test("live news that is newer than the answer to Send is not overwritten by it", async (t) => {

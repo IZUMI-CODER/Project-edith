@@ -77,11 +77,18 @@ Object.assign(WORDS.en, {
   from: "From {name}", with_voice: "with a voice message",
 
   // looks
-  layout: "Layout", accent: "Color", text_size: "Text size", button_size: "Button size", hand: "Hand", left: "Left", right: "Right", language: "Language", phone_order: "Order of phones", up: "Move {name} up", down: "Move {name} down",
-  quick_edit: "Quick messages", quick_new: "New message", add: "Add", normal: "Normal", large: "Large", largest: "Largest",
-  face_household: "Household", face_panel: "Panel", face_plain: "Plain", face_night: "Night",
-  about_household: "Tap a person, then what to send.", about_panel: "Everything on one screen.", about_plain: "Very large. One question at a time.", about_night: "Dark, for use in bed with one thumb.",
-  spruce: "Spruce", navy: "Navy", plum: "Plum", slate: "Slate", olive: "Olive", blue: "Blue", green: "Green", violet: "Violet", brown: "Brown", graphite: "Graphite", road: "Road green", motorway: "Motorway blue", heritage: "Heritage brown", black: "Black", amber: "Amber", rust: "Rust", moss: "Moss", steel: "Steel",
+  look_color: "Color", color_orange: "Orange", color_red: "Red", color_pink: "Pink", color_blue: "Blue", color_teal: "Teal", color_green: "Green", color_yellow: "Yellow", color_black: "Black",
+  look_bg: "Background", bg_light: "Light", bg_dark: "Dark", bg_full: "Full color", look_shape: "Button shape", shape_round: "Round", shape_soft: "Soft square", shape_square: "Square",
+  look_style: "Button style", style_raised: "Raised", style_colored: "Colored", style_flat: "Flat", style_outline: "Outline",
+  look_wait: "Waiting animation", wait_chase: "Chase", wait_fill: "Fill up", wait_ripples: "Ripples", wait_sparkle: "Sparkle",
+  look_lights: "Lights", lights_dashes: "Dashes", lights_dots: "Dots", lights_line: "Solid line",
+  look_font: "Lettering", font_normal: "Normal", font_rounded: "Round", font_newspaper: "Newspaper", font_typewriter: "Typewriter",
+  look_talk: "Messages while you wait", talk_funny: "Funny", talk_dramatic: "Dramatic", talk_football: "Football match", talk_plain: "Plain",
+  text_normal: "Normal", text_large: "Large", text_largest: "Largest", surprise: "Surprise me", preview_hint: "Pressing the button here only shows how it moves. It sends nothing.", text_size: "Text size", language: "Language", phone_order: "Order of phones", up: "Move {name} up", down: "Move {name} down",
+  quick_edit: "Quick messages", quick_new: "New message", add: "Add",
+ 
+ 
+ 
 
   // when the server says no
   wrong_sign_in: "That didn’t match. Check the family code, your name and the password.", wrong_recovery: "That didn’t match. Check the family code and the recovery code.",
@@ -159,11 +166,18 @@ Object.assign(WORDS.ar, {
   history_none: "لم يُرسل شيء بعد.", older: "اعرض الأقدم", clear_history: "امحُ السجل", clear_history_sure: "يمحو هذا التنبيهات السابقة للعائلة كلها.", history_text: "يُحفظ 90 يوماً.",
   from: "من {name}", with_voice: "مع رسالة صوتية",
 
-  layout: "الشكل", accent: "اللون", text_size: "حجم النص", button_size: "حجم الأزرار", hand: "اليد", left: "اليسرى", right: "اليمنى", language: "اللغة", phone_order: "ترتيب الهواتف", up: "حرّك {name} إلى الأعلى", down: "حرّك {name} إلى الأسفل",
-  quick_edit: "رسائل سريعة", quick_new: "رسالة جديدة", add: "أضف", normal: "عادي", large: "كبير", largest: "الأكبر",
-  face_household: "البيت", face_panel: "اللوحة", face_plain: "الواضح", face_night: "الليل",
-  about_household: "اضغط على الشخص ثم اختر ما ترسله.", about_panel: "كل شيء على شاشة واحدة.", about_plain: "كبير جداً، وسؤال واحد في كل مرة.", about_night: "داكن، للاستخدام في السرير بإبهام واحد.",
-  spruce: "أخضر داكن", navy: "كحلي", plum: "برقوقي", slate: "رمادي مزرق", olive: "زيتوني", blue: "أزرق", green: "أخضر", violet: "بنفسجي", brown: "بني", graphite: "رمادي داكن", road: "أخضر الطرق", motorway: "أزرق الطرق السريعة", heritage: "بني المعالم", black: "أسود", amber: "كهرماني", rust: "صدئي", moss: "طحلبي", steel: "فولاذي",
+  look_color: "اللون", color_orange: "برتقالي", color_red: "أحمر", color_pink: "وردي", color_blue: "أزرق", color_teal: "فيروزي", color_green: "أخضر", color_yellow: "أصفر", color_black: "أسود",
+  look_bg: "الخلفية", bg_light: "فاتحة", bg_dark: "داكنة", bg_full: "ملوّنة بالكامل", look_shape: "شكل الزر", shape_round: "دائري", shape_soft: "مربع ناعم", shape_square: "مربع",
+  look_style: "نمط الزر", style_raised: "بارز", style_colored: "ملوّن", style_flat: "مسطّح", style_outline: "إطار فقط",
+  look_wait: "حركة الانتظار", wait_chase: "مطاردة", wait_fill: "امتلاء", wait_ripples: "تموّج", wait_sparkle: "تلألؤ",
+  look_lights: "الأضواء", lights_dashes: "شرطات", lights_dots: "نقاط", lights_line: "خط متصل",
+  look_font: "الخط", font_normal: "عادي", font_rounded: "مستدير", font_newspaper: "صحيفة", font_typewriter: "آلة كاتبة",
+  look_talk: "الرسائل أثناء الانتظار", talk_funny: "مضحكة", talk_dramatic: "درامية", talk_football: "مباراة كرة قدم", talk_plain: "عادية",
+  text_normal: "عادي", text_large: "كبير", text_largest: "الأكبر", surprise: "فاجئني", preview_hint: "الضغط على الزر هنا يعرض الحركة فقط ولا يرسل شيئاً.", text_size: "حجم النص", language: "اللغة", phone_order: "ترتيب الهواتف", up: "حرّك {name} إلى الأعلى", down: "حرّك {name} إلى الأسفل",
+  quick_edit: "رسائل سريعة", quick_new: "رسالة جديدة", add: "أضف",
+ 
+ 
+ 
 
   wrong_sign_in: "البيانات غير متطابقة. تحقق من رمز العائلة واسمك وكلمة المرور.", wrong_recovery: "غير متطابق. تحقق من رمز العائلة ورمز الاسترداد.",
   too_many_tries: "محاولات كثيرة. انتظر {minutes} ثم حاول مجدداً. الأجهزة المسجّلة تعمل كالمعتاد.", minutes: { one: "دقيقة", two: "دقيقتين", few: "{n} دقائق", other: "{n} دقيقة" },

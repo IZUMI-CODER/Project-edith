@@ -10,10 +10,10 @@ after(() => w.close());
 test("an alert reaches the phone on both routes with the same id", async () => {
   const { browser } = await w.family();
   const phone = await w.pairedPhone(browser, "Kitchen");
-  const { status, alert } = await browser.post("/alerts", { kind: "emergency", message: "Come up" });
+  const { status, alert } = await browser.post("/alerts", { kind: "call", message: "Come up" });
   assert.equal(status, 200);
   const direct = await phone.next("alert");
-  assert.deepEqual([direct.id, direct.kind, direct.message, direct.sender, direct.attempt], [alert.id, "emergency", "Come up", "Huda", "1"]);
+  assert.deepEqual([direct.id, direct.kind, direct.message, direct.sender, direct.attempt], [alert.id, "call", "Come up", "Huda", "1"]);
   const push = w.sends.find((s) => s.token === phone.push);
   assert.equal(push.data.id, alert.id);
   assert.equal(push.android.priority, "HIGH");
@@ -28,7 +28,7 @@ test("Google down: the direct line still delivers", async () => {
   const { browser } = await w.family();
   const phone = await w.pairedPhone(browser, "Kitchen");
   w.google = () => new Response("down", { status: 503 });
-  const { status, alert } = await browser.post("/alerts", { kind: "emergency" });
+  const { status, alert } = await browser.post("/alerts", { kind: "call" });
   w.google = () => null;
   assert.equal(status, 200);
   await phone.next("alert");
@@ -51,7 +51,7 @@ test("Google slow: the phone rings at once and the sender isn't left waiting", a
   const phone = await w.pairedPhone(browser, "Kitchen");
   w.slowGoogle = 4500;
   const started = Date.now();
-  const { alert } = await browser.post("/alerts", { kind: "emergency" });
+  const { alert } = await browser.post("/alerts", { kind: "call" });
   const took = Date.now() - started;
   await phone.next("alert", 100);
   w.slowGoogle = 0;
@@ -87,11 +87,11 @@ test("an alert that went into a dead line arrives when the phone reconnects", as
   const { browser } = await w.family();
   const phone = await w.pairedPhone(browser, "Kitchen");
   phone.ws.removeAllListeners("message"); // lost its network: the server can't tell yet
-  const { alert } = await browser.post("/alerts", { kind: "emergency", message: "Come up" });
+  const { alert } = await browser.post("/alerts", { kind: "call", message: "Come up" });
   assert.equal(alert.phones[0].received, null);
   await phone.connect();
   const late = await phone.next("alert");
-  assert.deepEqual([late.id, late.kind, late.message, late.attempt], [alert.id, "emergency", "Come up", "1"]);
+  assert.deepEqual([late.id, late.kind, late.message, late.attempt], [alert.id, "call", "Come up", "1"]);
   assert.ok(Math.abs(Number(late.sent_at) - alert.at) < 1000, "it says when it was really sent");
 
   phone.report(alert.id, "received");
@@ -106,7 +106,7 @@ test("a phone that missed the stop hears it when it reconnects, not the alarm", 
   const { browser } = await w.family();
   const phone = await w.pairedPhone(browser, "Kitchen");
   phone.ws.removeAllListeners("message");
-  const { alert } = await browser.post("/alerts", { kind: "emergency" });
+  const { alert } = await browser.post("/alerts", { kind: "call" });
   await browser.post(`/alerts/${alert.id}/stop`);
   await phone.connect();
   assert.equal((await phone.next("stop")).id, alert.id);
@@ -127,7 +127,7 @@ test("status is only what the phone said, and arrives live", async () => {
   const { browser } = await w.family();
   const phone = await w.pairedPhone(browser, "Kitchen");
   const live = await browser.live();
-  const { alert } = await browser.post("/alerts", { kind: "emergency" });
+  const { alert } = await browser.post("/alerts", { kind: "call" });
   const seen = () => live.news.filter((n) => n.type === "alert" && n.alert.id === alert.id).at(-1)?.alert.phones[0];
   assert.deepEqual([alert.phones[0].received, alert.phones[0].ringing], [null, null]);
 
@@ -173,7 +173,7 @@ test("nonsense from a phone changes nothing", async () => {
 test("a phone that couldn't ring says so", async () => {
   const { browser } = await w.family();
   const phone = await w.pairedPhone(browser, "Kitchen");
-  const { alert } = await browser.post("/alerts", { kind: "emergency" });
+  const { alert } = await browser.post("/alerts", { kind: "call" });
   phone.report(alert.id, "problem", { problem: "blocked" });
   const row = await until(async () => (await browser.get(`/alerts/${alert.id}`)).alert.phones.find((p) => p.problem), "the problem");
   assert.deepEqual([row.problem, row.ringing, !!row.received], ["blocked", null, true]);
@@ -182,7 +182,7 @@ test("a phone that couldn't ring says so", async () => {
 test("retry rings again and starts that phone's status over", async () => {
   const { browser } = await w.family();
   const phone = await w.pairedPhone(browser, "Kitchen");
-  const { alert } = await browser.post("/alerts", { kind: "emergency" });
+  const { alert } = await browser.post("/alerts", { kind: "call" });
   phone.report(alert.id, "received");
   await until(async () => (await browser.get(`/alerts/${alert.id}`)).alert.phones[0].received, "received");
   const again = await browser.post(`/alerts/${alert.id}/retry`, { phones: [phone.id] });
@@ -193,7 +193,7 @@ test("retry rings again and starts that phone's status over", async () => {
 test("stop reaches every phone on both routes and ends retries", async () => {
   const { browser } = await w.family();
   const phone = await w.pairedPhone(browser, "Kitchen");
-  const { alert } = await browser.post("/alerts", { kind: "emergency" });
+  const { alert } = await browser.post("/alerts", { kind: "call" });
   const stopped = await browser.post(`/alerts/${alert.id}/stop`);
   assert.equal(stopped.alert.stoppedBy, "Huda");
   assert.equal((await phone.next("stop")).id, alert.id);
@@ -218,7 +218,7 @@ test("a phone that confirms before Google has answered still shows as ringing", 
   const phone = await w.pairedPhone(browser, "Kitchen");
   w.slowGoogle = 800;
   try {
-    const sending = browser.post("/alerts", { kind: "emergency" });
+    const sending = browser.post("/alerts", { kind: "call" });
     const { id } = await phone.next("alert");
     phone.report(id, "received");
     phone.report(id, "ringing");
@@ -231,7 +231,7 @@ test("asking again after a lost reply doesn't ring twice", async () => {
   const { browser } = await w.family();
   const phone = await w.pairedPhone(browser, "Kitchen");
   const id = crypto.randomUUID();
-  const [a, b] = await Promise.all([browser.post("/alerts", { id, kind: "emergency" }), browser.post("/alerts", { id, kind: "emergency" })]);
+  const [a, b] = await Promise.all([browser.post("/alerts", { id, kind: "call" }), browser.post("/alerts", { id, kind: "call" })]);
   assert.deepEqual([a.alert.id, b.alert.id], [id, id]);
   await phone.next("alert");
   assert.equal(phone.got.filter((m) => m.type === "alert").length, 1);
@@ -246,4 +246,12 @@ test("bad requests are refused before anything rings", async () => {
     assert.equal((await browser.post("/alerts", input)).status, 400, JSON.stringify(input).slice(0, 40));
   }
   assert.equal(phone.got.length, 0);
+});
+
+test("a page still open from when there were two kinds sends an ordinary alert", async () => {
+  const { browser } = await w.family();
+  const phone = await w.pairedPhone(browser, "Kitchen");
+  const { status, alert } = await browser.post("/alerts", { kind: "emergency", message: "Come up" });
+  assert.deepEqual([status, alert.kind], [200, "call"]);
+  assert.equal((await phone.next("alert")).kind, "call");
 });

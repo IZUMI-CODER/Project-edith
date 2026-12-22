@@ -45,7 +45,7 @@ test("removing a phone cuts it off at once, on both routes, for good", async () 
   const lost = await w.pairedPhone(browser, "Lost");
   await browser.del(`/phones/${lost.id}`);
   await until(() => lost.cutOff(), "its line to close");
-  const { alert } = await browser.post("/alerts", { kind: "emergency" });
+  const { alert } = await browser.post("/alerts", { kind: "call" });
   await kept.next("alert");
   assert.deepEqual(alert.phones.map((p) => p.name), ["Kept"]);
   assert.equal(lost.got.length, 0);
@@ -129,7 +129,7 @@ test("an alert doesn't wait for its recording; the phone gets it when it lands",
   const { browser } = await w.family();
   const phone = await w.pairedPhone(browser, "Kitchen");
   const voice = crypto.randomUUID();
-  const { alert } = await browser.post("/alerts", { kind: "emergency", voice });
+  const { alert } = await browser.post("/alerts", { kind: "call", voice });
   await phone.next("alert");
   assert.equal((await phone.voice(alert.id)).status, 404);
   await browser.uploadVoice(voice, Buffer.from("sound"));

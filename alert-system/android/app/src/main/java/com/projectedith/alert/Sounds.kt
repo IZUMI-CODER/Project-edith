@@ -16,20 +16,18 @@ import kotlin.math.sin
 object Sounds {
     private const val RATE = 44100
 
-    /** What "come here" can sound like. The siren isn't offered: it always means an emergency. */
-    val CHOICES = listOf("chime" to R.string.sound_chime, "beeps" to R.string.sound_beeps)
+    /** What an alert can sound like. */
+    val CHOICES = listOf("chime" to R.string.sound_chime, "beeps" to R.string.sound_beeps, "siren" to R.string.sound_siren)
 
     fun forKind(ctx: Context, kind: Kind): String = when (kind) {
-        Kind.EMERGENCY -> "siren"
         Kind.TEST -> "test"
         Kind.CALL -> Prefs.sound(ctx)
     }
 
-    fun volumeFor(ctx: Context, kind: Kind): Float =
-        gain(if (kind == Kind.EMERGENCY) Prefs.emergencyVolume(ctx) else Prefs.volume(ctx))
+    fun volumeFor(ctx: Context, @Suppress("UNUSED_PARAMETER") kind: Kind): Float = gain(Prefs.volume(ctx))
 
-    /** Slider 5..100 % -> gain on a -40..0 dB curve, so each step sounds even. */
-    fun gain(percent: Int): Float = 10.0.pow(-40.0 * (1 - percent.coerceIn(5, 100) / 100.0) / 20).toFloat()
+    /** Slider 40..100 % -> gain on a -40..0 dB curve, so each step sounds even. */
+    fun gain(percent: Int): Float = 10.0.pow(-40.0 * (1 - percent.coerceIn(Prefs.MIN_VOLUME, 100) / 100.0) / 20).toFloat()
 
     private val made = ConcurrentHashMap<String, ShortArray>()
 

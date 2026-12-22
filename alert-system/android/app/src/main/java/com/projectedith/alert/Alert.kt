@@ -2,15 +2,14 @@ package com.projectedith.alert
 
 import android.content.Intent
 
-/** How serious an alert is. Each has its own look, sound, vibration and length. */
+/** A real alert, or a test of one. Each has its own look, sound, vibration and length. */
 enum class Kind(val key: String, val ringMs: Long, val weight: Int) {
     TEST("test", 12_000, 1),
-    CALL("call", 60_000, 2),
-    EMERGENCY("emergency", 10 * 60_000, 3);
+    CALL("call", 5 * 60_000, 2);
 
     companion object {
-        // Anything unrecognised is treated as the serious kind: better loud than missed.
-        fun of(key: String?): Kind = entries.firstOrNull { it.key == key } ?: EMERGENCY
+        // Anything unrecognised (including "emergency" from older senders) is a real alert: better loud than missed.
+        fun of(key: String?): Kind = entries.firstOrNull { it.key == key } ?: CALL
     }
 }
 

@@ -11,6 +11,8 @@ import android.os.Bundle
 import android.text.format.DateFormat
 import android.util.AttributeSet
 import android.view.View
+import android.view.KeyEvent
+import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.TextView
@@ -60,10 +62,9 @@ class AlertActivity : Activity() {
     }
 
     private fun show(alert: Alert) {
-        // Three different layouts, not one in three colors, so they can't be mistaken.
+        // Two different layouts, so a test can't be mistaken for a real alert.
         setContentView(
             when (alert.kind) {
-                Kind.EMERGENCY -> R.layout.alert_emergency
                 Kind.CALL -> R.layout.alert_call
                 Kind.TEST -> R.layout.alert_test
             },
@@ -71,14 +72,28 @@ class AlertActivity : Activity() {
         val edge = getColor(Notifications.colorFor(alert.kind))
         window.statusBarColor = edge
         window.navigationBarColor = edge
-        findViewById<TextView>(R.id.message).text = Notifications.text(this, alert)
         val time = DateFormat.getTimeFormat(this).format(Date(alert.sentAt))
-        findViewById<TextView>(R.id.details).text =
-            if (alert.sender.isBlank()) time else getString(R.string.from_at, alert.sender, time)
+        if (alert.kind == Kind.CALL) {
+            findViewById<TextView>(R.id.sender).text = alert.sender.ifBlank { getString(R.string.app_name) }
+            findViewById<TextView>(R.id.message).text = alert.message.ifBlank { getString(R.string.needs_you) }
+            findViewById<TextView>(R.id.details).text = time
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                window.insetsController?.setSystemBarsAppearance(
+                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
+                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
+                )
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                @Suppress("DEPRECATION")
+                window.decorView.systemUiVisibility = window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+            }
+        } else {
+            findViewById<TextView>(R.id.message).text = Notifications.text(this, alert)
+            findViewById<TextView>(R.id.details).text =
+                if (alert.sender.isBlank()) time else getString(R.string.from_at, alert.sender, time)
+        }
 
         findViewById<Button>(R.id.coming)?.setOnClickListener { answer(alert, AlarmService.REPLY_COMING) }
-        findViewById<Button>(R.id.ok)?.setOnClickListener { answer(alert, AlarmService.REPLY_OK) }
-        findViewById<Button>(R.id.stop).setOnClickListener { answer(alert, null) }
+        findViewById<Button>(R.id.stop)?.setOnClickListener { answer(alert, null) }
         findViewById<Button>(R.id.replay)?.setOnClickListener { AlarmService.replayVoice(this) }
         showReplay()
     }
@@ -86,8 +101,7 @@ class AlertActivity : Activity() {
     private fun answer(alert: Alert, reply: String?) {
         AlarmService.answer(this, reply)
         if (reply != null && alert.sender.isNotBlank()) {
-            val said = getString(if (reply == AlarmService.REPLY_OK) R.string.im_ok else R.string.on_my_way)
-            Toast.makeText(this, getString(R.string.told, alert.sender, said), Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.told, alert.sender, getString(R.string.on_my_way)), Toast.LENGTH_LONG).show()
         }
         finish()
     }
@@ -111,6 +125,14 @@ class AlertActivity : Activity() {
     override fun onPause() {
         window.decorView.removeCallbacks(voiceCheck)
         super.onPause()
+    }
+
+    // While an alert rings, the volume keys must not turn it down: the only way out is answering.
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (AlarmService.current?.kind == Kind.CALL &&
+            event.keyCode in setOf(KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE)
+        ) return true
+        return super.dispatchKeyEvent(event)
     }
 
     // Back would hide the screen while the alarm keeps sounding, with no way to stop it in sight.

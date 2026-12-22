@@ -65,7 +65,6 @@ class MainActivity : Activity() {
         button(R.id.disconnect) { confirmDisconnect() }
         button(R.id.reconnect) { confirmDisconnect() }
         button(R.id.tryCall) { AlarmService.start(this, Alert.sample(Kind.CALL)) }
-        button(R.id.tryEmergency) { AlarmService.start(this, Alert.sample(Kind.EMERGENCY)) }
         button(R.id.checkUpdate) { Updater.maybeCheck(this, force = true) }
         button(R.id.showDetails) {
             findViewById<View>(R.id.details).apply { visibility = if (visibility == View.VISIBLE) View.GONE else View.VISIBLE }
@@ -252,7 +251,6 @@ class MainActivity : Activity() {
             Sounds.CHOICES.getOrNull(checked - 1000)?.let { Prefs.setSound(this, it.first); Sounds.prepare(this) }
         }
         slider(R.id.callVolume, Prefs.volume(this)) { Prefs.setVolume(this, it) }
-        slider(R.id.emergencyVolume, Prefs.emergencyVolume(this)) { Prefs.setEmergencyVolume(this, it) }
     }
 
     private fun slider(id: Int, value: Int, save: (Int) -> Unit) {

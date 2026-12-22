@@ -10,7 +10,6 @@ import android.graphics.drawable.Icon
 object Notifications {
     const val ALARM_ID = 1
     private const val INFO_ID = 4
-    private const val EMERGENCY = "edith_alarm"
     private const val CALL = "edith_call"
     private const val INFO = "edith_info"
 
@@ -22,15 +21,14 @@ object Notifications {
             setBypassDnd(true)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
-        nm.createNotificationChannel(loud(EMERGENCY, R.string.channel_emergency))
+        nm.deleteNotificationChannel("edith_alarm") // the old emergency channel
         nm.createNotificationChannel(loud(CALL, R.string.channel_call))
         nm.createNotificationChannel(NotificationChannel(INFO, ctx.getString(R.string.channel_info), NotificationManager.IMPORTANCE_DEFAULT))
     }
 
     fun title(ctx: Context, alert: Alert): String = ctx.getString(
         when (alert.kind) {
-            Kind.EMERGENCY -> R.string.emergency
-            Kind.CALL -> R.string.come_here
+            Kind.CALL -> R.string.alert_title
             Kind.TEST -> R.string.test_title
         },
     )
@@ -38,8 +36,7 @@ object Notifications {
     /** The sender's words, or what the level means if they wrote nothing. */
     fun text(ctx: Context, alert: Alert): String = alert.message.ifBlank {
         when (alert.kind) {
-            Kind.EMERGENCY -> ctx.getString(R.string.emergency_text)
-            Kind.CALL -> if (alert.sender.isBlank()) ctx.getString(R.string.come_here_text) else ctx.getString(R.string.wants_you, alert.sender)
+            Kind.CALL -> if (alert.sender.isBlank()) ctx.getString(R.string.needs_you_anon) else ctx.getString(R.string.needs_you_named, alert.sender)
             Kind.TEST -> ctx.getString(R.string.test_text)
         }
     }
@@ -53,7 +50,7 @@ object Notifications {
         prepare(ctx, nm)
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         val open = PendingIntent.getActivity(ctx, if (startAlarm) 2 else 1, AlertActivity.intent(ctx, alert, startAlarm), flags)
-        val builder = Notification.Builder(ctx, if (alert.kind == Kind.EMERGENCY) EMERGENCY else CALL)
+        val builder = Notification.Builder(ctx, CALL)
             .setSmallIcon(R.drawable.ic_alert)
             .setColor(ctx.getColor(colorFor(alert.kind)))
             .setContentTitle(if (alert.sender.isBlank()) title(ctx, alert) else ctx.getString(R.string.title_from, title(ctx, alert), alert.sender))
@@ -69,17 +66,14 @@ object Notifications {
                 Icon.createWithResource(ctx, R.drawable.ic_alert), ctx.getString(label),
                 PendingIntent.getService(ctx, code, AlarmService.answerIntent(ctx, reply), flags),
             ).build()
-            if (alert.kind != Kind.TEST) {
-                builder.addAction(action(31, R.string.on_my_way, AlarmService.REPLY_COMING))
-                builder.addAction(action(32, R.string.im_ok, AlarmService.REPLY_OK))
-            }
-            builder.addAction(action(33, R.string.stop_short, null))
+            // An alert can only be silenced by answering it; a test has a plain Stop.
+            if (alert.kind == Kind.CALL) builder.addAction(action(31, R.string.on_my_way, AlarmService.REPLY_COMING))
+            else builder.addAction(action(33, R.string.stop_short, null))
         }
         return builder.build()
     }
 
     fun colorFor(kind: Kind) = when (kind) {
-        Kind.EMERGENCY -> R.color.emergency
         Kind.CALL -> R.color.call
         Kind.TEST -> R.color.test
     }
@@ -88,7 +82,7 @@ object Notifications {
         ctx.getSystemService(NotificationManager::class.java).notify(ALARM_ID, ringing(ctx, alert, startAlarm = true))
     }
 
-    /** It rang and nobody came, or it arrived while something more serious was ringing. */
+    /** It rang and nobody came, or it arrived while a real alert was ringing. */
     fun showMissed(ctx: Context, alert: Alert) = info(ctx, ctx.getString(R.string.missed, title(ctx, alert)), text(ctx, alert), alert.sentAt)
 
     fun showStopped(ctx: Context, alert: Alert, by: String) =

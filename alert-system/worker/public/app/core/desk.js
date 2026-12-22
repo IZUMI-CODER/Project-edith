@@ -1,15 +1,13 @@
-// Everything an interface can do, in one place. The four interfaces draw this state and
-// call these functions; none of them sends, arms, retries or records by itself.
+// Everything the screens can do, in one place. They draw this state and call these
+// functions; none of them sends, retries or records by itself.
 import { Refused } from "./api.js";
 import { createStore } from "./store.js";
 import { inOrder, readPrefs } from "./prefs.js";
 import { readAlert } from "./status.js";
 import { canRecord, MAX_SECONDS, startRecording } from "./voice.js";
 
-// How long an emergency stays one press away before the cover closes again.
-export const ARMED_MS = 8000;
-// Two presses closer together than this count as one, so a double tap can't send an
-// emergency, and can't stop or close an alert the moment it appears.
+// Two presses closer together than this count as one, so a double tap can't
+// cancel or close an alert the moment it's sent.
 export const SETTLE_MS = 500;
 const KEEP_TRYING_MS = 2 * 60_000;
 const SHOW_AGAIN_MS = 10 * 60_000;
@@ -27,7 +25,6 @@ export function createDesk(api, { cache, lang }) {
     chosen: null, // phone ids, or null for everyone
     message: "",
     voice: { state: "idle" },
-    armed: null, // { until, phones }
     sending: null, // { kind, phones, since, stuck }
     alert: null, // the one on screen
     others: null, // someone else's alert that is still going
@@ -50,7 +47,7 @@ export function createDesk(api, { cache, lang }) {
   function signedOut(expired, onPurpose = false) {
     cache.clear(onPurpose);
     stopListening();
-    set({ boot: "signed-out", expired, me: null, family: null, members: [], phones: [], alert: null, others: null, sending: null, armed: null });
+    set({ boot: "signed-out", expired, me: null, family: null, members: [], phones: [], alert: null, others: null, sending: null });
   }
 
   function showFamily(data) {
@@ -164,7 +161,6 @@ export function createDesk(api, { cache, lang }) {
 
   function choose(ids) {
     const all = paired();
-    disarm();
     set({ chosen: ids === null || ids.length === all.length ? null : ids, problem: null });
   }
 
@@ -175,48 +171,27 @@ export function createDesk(api, { cache, lang }) {
 
   // ---- sending ----
 
-  let cover = null;
   let opened = 0;
   const tooSoon = () => Date.now() - opened < SETTLE_MS;
-
-  // First press on Emergency: lifts the cover. Nothing is sent.
-  function arm(phones = recipients()) {
-    if (get().sending) return;
-    if (!phones.length) { set({ problem: "choose_someone" }); return; }
-    clearTimeout(cover);
-    set({ armed: { at: Date.now(), until: Date.now() + ARMED_MS, phones: phones.map((p) => p.id) }, problem: null });
-    cover = setTimeout(disarm, ARMED_MS);
-  }
-
-  function disarm() {
-    clearTimeout(cover);
-    if (get().armed) set({ armed: null });
-  }
-
-  // Second press: sends.
-  function fire() {
-    const { armed } = get();
-    if (!armed || Date.now() - armed.at < SETTLE_MS) return undefined;
-    return send("emergency", armed.phones);
-  }
 
   async function send(kind, ids = recipients().map((p) => p.id), words = get().message) {
     if (get().sending) return;
     if (!ids.length) { set({ problem: paired().length ? "choose_someone" : "no_phones" }); return; }
-    disarm();
-    const attempt = { kind, phones: ids, since: Date.now(), stuck: false };
+    const attempt = { id: crypto.randomUUID(), kind, phones: ids, since: Date.now(), stuck: false };
     set({ sending: attempt, problem: null, alert: null });
     if (get().voice.state === "recording") await stopRecording();
     const { voice } = get();
     // Give the recording a moment to land first. Never hold the alert for it.
-    if (voice.uploading) await Promise.race([voice.uploading, sleep(kind === "emergency" ? 1500 : 4000)]);
+    if (voice.uploading) await Promise.race([voice.uploading, sleep(1500)]);
     const order = {
-      id: crypto.randomUUID(), kind, phones: ids, message: words.trim().slice(0, MAX_MESSAGE),
+      id: attempt.id, kind, phones: ids, message: words.trim().slice(0, MAX_MESSAGE),
       ...(voice.state === "ready" && kind !== "test" && { voice: voice.id }),
     };
-    while (get().sending === attempt || get().sending?.since === attempt.since) {
+    while (get().sending?.id === attempt.id) {
       try {
         const alert = newest(take(await api.call("POST", "/alerts", order)));
+        // Cancelled while it was on its way: it got there anyway, so stop it.
+        if (get().sending?.id !== attempt.id) { callOff(attempt.id); return; }
         opened = Date.now();
         set({ sending: null, alert, message: "", problem: null, online: true });
         if (order.voice) dropVoice();
@@ -225,15 +200,24 @@ export function createDesk(api, { cache, lang }) {
         if (e instanceof Refused && e.status === 401) { set({ sending: null }); signedOut(true); return; }
         if (e instanceof Refused && e.status < 500) { set({ sending: null, problem: e.reason }); refresh(); return; }
         if (Date.now() - attempt.since > KEEP_TRYING_MS) { set({ sending: null, problem: "gave_up" }); return; }
-        if (get().sending?.since !== attempt.since) return;
+        if (get().sending?.id !== attempt.id) return;
         set((s) => ({ sending: { ...s.sending, stuck: true } }));
         await sleep(1500);
       }
     }
   }
 
+  function callOff(id) {
+    closed.add(id);
+    api.call("POST", `/alerts/${id}/stop`, {}, 20_000).catch(() => {});
+  }
+
   function giveUp() {
+    const { sending } = get();
+    if (!sending || Date.now() - sending.since < SETTLE_MS) return;
     set({ sending: null });
+    // An earlier try may have arrived even though no answer came back.
+    callOff(sending.id);
   }
 
   async function act(path, input, whenLost) {
@@ -329,18 +313,13 @@ export function createDesk(api, { cache, lang }) {
     }, 500);
   }
 
-  const setLook = (change) => {
-    const { prefs } = get();
-    setPrefs({ looks: { ...prefs.looks, [prefs.face]: { ...prefs.looks[prefs.face], ...change } } });
-  };
-
   return {
     ...store, api, now, start, refresh, enter, signedOut, leave: () => signedOut(false, true),
     paired, recipients, choose, toggle,
-    arm, disarm, fire, send, giveUp, retry, stop, close, watch,
+    send, giveUp, retry, stop, close, watch,
     record, stopRecording, dropVoice,
     setMessage: (message) => set({ message: message.slice(0, MAX_MESSAGE), problem: null }),
-    setPrefs, setLook,
+    setPrefs,
     showRecovery: (code, next, replaces = false) => set({ recovery: code && { code, next, replaces } }),
     clearPaired: () => set({ justPaired: null }),
   };

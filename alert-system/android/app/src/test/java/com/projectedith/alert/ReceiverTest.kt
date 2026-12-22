@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
 import android.os.Looper
+import android.view.KeyEvent
 import android.view.View
 import android.widget.Button
 import android.widget.TextView
@@ -66,7 +67,7 @@ class ReceiverTest {
         site.shutdown()
     }
 
-    private fun message(kind: String = "emergency", id: String = "a1", attempt: Int = 1, type: String = "alert") = mapOf(
+    private fun message(kind: String = "call", id: String = "a1", attempt: Int = 1, type: String = "alert") = mapOf(
         "v" to "2", "type" to type, "id" to id, "attempt" to "$attempt", "kind" to kind, "message" to "Come up",
         "sender" to "Huda", "sent_at" to "${System.currentTimeMillis()}",
     )
@@ -103,7 +104,7 @@ class ReceiverTest {
     fun ringsOnceForBothRoutes() {
         assertTrue(arrive(message(), "direct line"))
         assertFalse("the second copy must not ring again", arrive(message(), "Google"))
-        assertEquals(Kind.EMERGENCY, AlarmService.current?.kind)
+        assertEquals(Kind.CALL, AlarmService.current?.kind)
         assertEquals(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), audio.getStreamVolume(AudioManager.STREAM_ALARM))
         assertTrue(states().contains("received"))
     }
@@ -146,15 +147,62 @@ class ReceiverTest {
     }
 
     @Test
-    fun comeHereNeverTalksOverAnEmergency() {
-        arrive(message("emergency", "big"))
-        arrive(message("call", "small"))
+    fun aTestNeverTalksOverARealAlert() {
+        arrive(message("call", "big"))
+        arrive(message("test", "small"))
         assertEquals("big", AlarmService.current?.id)
         assertTrue("the family still learns it arrived", states("small").contains("received"))
         alarm!!.destroy(); alarm = null
-        arrive(message("call", "small2"))
-        arrive(message("emergency", "big2"))
-        assertEquals("an emergency takes over at once", "big2", AlarmService.current?.id)
+        arrive(message("test", "small2"))
+        arrive(message("call", "big2"))
+        assertEquals("a real alert takes over a test at once", "big2", AlarmService.current?.id)
+    }
+
+    @Test
+    fun oldAndUnknownKindsRingAsARealAlert() {
+        assertEquals(Kind.CALL, Kind.of("emergency"))
+        assertEquals(Kind.CALL, Kind.of("whatever"))
+        assertEquals(Kind.CALL, Kind.of(null))
+        assertEquals(Kind.TEST, Kind.of("test"))
+        arrive(message("emergency", "old"))
+        assertEquals(Kind.CALL, AlarmService.current?.kind)
+        alarm!!.destroy(); alarm = null
+        arrive(message("zzz", "odd"))
+        assertEquals(Kind.CALL, AlarmService.current?.kind)
+    }
+
+    @Test
+    fun theCallNotificationHasOnlyOnWayAndATestOnlyStop() {
+        fun actions(kind: Kind): List<String> {
+            val alert = Alert("x", 1, kind, "Come up", "Huda", System.currentTimeMillis(), false)
+            return Notifications.ringing(ctx, alert, startAlarm = false).actions.map { it.title.toString() }
+        }
+        assertEquals(listOf("On my way"), actions(Kind.CALL))
+        assertEquals(listOf("Stop"), actions(Kind.TEST))
+        val alert = Alert("x", 1, Kind.CALL, "", "Huda", 0, false)
+        assertEquals("Alert, from Huda", ctx.getString(R.string.title_from, Notifications.title(ctx, alert), "Huda"))
+        assertEquals("Huda needs you.", Notifications.text(ctx, alert))
+    }
+
+    @Test
+    fun volumeKeysAreConsumedOnlyWhileACallRings() {
+        val keys = listOf(KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE)
+        val alert = Alert("v1", 1, Kind.CALL, "Come up", "Huda", System.currentTimeMillis(), false)
+        val screen = Robolectric.buildActivity(AlertActivity::class.java, AlertActivity.intent(ctx, alert, false)).setup().get()
+        keys.forEach { assertFalse("nothing rings: $it", screen.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, it))) }
+        arrive(message("call", "v1"))
+        keys.forEach { assertTrue("a call rings: $it", screen.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, it))) }
+    }
+
+    @Test
+    fun theVolumeCannotGoBelowTheMinimum() {
+        Prefs.setVolume(ctx, 5)
+        assertEquals(40, Prefs.volume(ctx))
+        ctx.getSharedPreferences("edith", Context.MODE_PRIVATE).edit().putInt("volume", 10).commit()
+        assertEquals(40, Prefs.volume(ctx))
+        Prefs.setVolume(ctx, 70)
+        assertEquals(70, Prefs.volume(ctx))
+        assertEquals(Sounds.gain(40), Sounds.gain(0), 0f)
     }
 
     /** Woken from nothing by Google: the alarm is up at once and the sound follows when it's made. */
@@ -202,9 +250,9 @@ class ReceiverTest {
     }
 
     @Test
-    fun theThreeScreensCannotBeConfused() {
+    fun theTwoScreensCannotBeConfused() {
         fun screen(kind: Kind): AlertActivity {
-            val alert = Alert("", 1, kind, "", "Huda", System.currentTimeMillis(), false)
+            val alert = Alert("", 1, kind, "Come up", "Huda", System.currentTimeMillis(), false)
             return Robolectric.buildActivity(AlertActivity::class.java, AlertActivity.intent(ctx, alert, false)).setup().get()
         }
         fun words(v: View): String = when (v) {
@@ -212,12 +260,14 @@ class ReceiverTest {
             is android.view.ViewGroup -> (0 until v.childCount).joinToString("|") { words(v.getChildAt(it)) }
             else -> ""
         }
-        val emergency = words(screen(Kind.EMERGENCY).window.decorView)
-        val call = words(screen(Kind.CALL).window.decorView)
+        val callScreen = screen(Kind.CALL)
+        val call = words(callScreen.window.decorView)
         val test = words(screen(Kind.TEST).window.decorView)
-        assertTrue(emergency, emergency.contains("Emergency") && emergency.contains("On my way") && emergency.contains("I’m OK"))
-        assertTrue(call, call.contains("Please come") && call.contains("This is not an emergency") && call.contains("Huda wants you to come"))
-        assertTrue(test, test.contains("Test") && test.contains("Nobody needs help") && !test.contains("On my way"))
+        assertEquals("Huda", callScreen.findViewById<TextView>(R.id.sender).text.toString())
+        assertEquals("Come up", callScreen.findViewById<TextView>(R.id.message).text.toString())
+        assertTrue(call, call.contains("On my way"))
+        assertFalse(call, call.contains("Stop") || call.contains("I’m OK") || call.contains("mergency"))
+        assertTrue(test, test.contains("Test") && test.contains("Nobody needs help") && test.contains("Stop") && !test.contains("On my way"))
     }
 
     @Test
@@ -245,6 +295,6 @@ class ReceiverTest {
     fun arabicIsRightToLeftAndTranslated() {
         val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         assertEquals(View.LAYOUT_DIRECTION_RTL, main.resources.configuration.layoutDirection)
-        assertEquals("طوارئ", main.getString(R.string.emergency))
+        assertEquals("تنبيه", main.getString(R.string.alert_title))
     }
 }

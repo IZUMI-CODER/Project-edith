@@ -68,18 +68,12 @@ object Prefs {
 
     fun setSound(ctx: Context, sound: String) = prefs(ctx).edit().putString("sound", sound).apply()
 
-    /** Percent, for "come here" and tests; 50 is about 20 dB below full. */
-    fun volume(ctx: Context): Int = prefs(ctx).getInt("volume", 50)
+    /** Percent, for alerts and tests. It can't be turned down to where it might be missed. */
+    fun volume(ctx: Context): Int = prefs(ctx).getInt("volume", 50).coerceIn(MIN_VOLUME, 100)
 
-    fun setVolume(ctx: Context, percent: Int) = prefs(ctx).edit().putInt("volume", percent).apply()
+    fun setVolume(ctx: Context, percent: Int) = prefs(ctx).edit().putInt("volume", percent.coerceIn(MIN_VOLUME, 100)).apply()
 
-    /** Percent, for emergencies. It can't be turned down to where it might be missed. */
-    fun emergencyVolume(ctx: Context): Int = prefs(ctx).getInt("emergency_volume", 80).coerceIn(MIN_EMERGENCY, 100)
-
-    fun setEmergencyVolume(ctx: Context, percent: Int) =
-        prefs(ctx).edit().putInt("emergency_volume", percent.coerceIn(MIN_EMERGENCY, 100)).apply()
-
-    const val MIN_EMERGENCY = 60
+    const val MIN_VOLUME = 40
 
     // ---- reports waiting to be sent, see Reports ----
 

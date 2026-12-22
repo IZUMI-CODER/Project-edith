@@ -1,7 +1,7 @@
 // Keeps a complete copy of the site on the device, so it opens at once and without
 // internet. The list and version are written by scripts/stamp.mjs. Sign-ins, alerts and
 // voice messages never pass through here.
-const VERSION = "c43cab397e2632d7";
+const VERSION = "2903e469de8f7b59";
 const FILES = [
   "/app/base.css",
   "/app/core/api.js",
@@ -16,14 +16,9 @@ const FILES = [
   "/app/core/ui.js",
   "/app/core/voice.js",
   "/app/core/words.js",
-  "/app/faces/household.css",
-  "/app/faces/household.js",
-  "/app/faces/night.css",
-  "/app/faces/night.js",
-  "/app/faces/panel.css",
-  "/app/faces/panel.js",
-  "/app/faces/plain.css",
-  "/app/faces/plain.js",
+  "/app/faces/button.css",
+  "/app/faces/button.js",
+  "/app/faces/dial.js",
   "/app/main.js",
   "/app/office/front.js",
   "/app/office/look.js",
@@ -36,20 +31,10 @@ const FILES = [
   "/app/privacy.css",
   "/app/vendor/preact-htm.js",
   "/app/vendor/uqr.js",
-  "/fonts/alegreya-sans-latin-400.woff2",
-  "/fonts/alegreya-sans-latin-700.woff2",
-  "/fonts/b612-latin-400.woff2",
-  "/fonts/b612-latin-700.woff2",
   "/fonts/b612-mono-latin-400.woff2",
-  "/fonts/cairo-arabic-600.woff2",
-  "/fonts/cairo-arabic-900.woff2",
   "/fonts/fonts.css",
   "/fonts/markazi-text-arabic-400.woff2",
   "/fonts/markazi-text-arabic-700.woff2",
-  "/fonts/noto-kufi-arabic-arabic-400.woff2",
-  "/fonts/noto-kufi-arabic-arabic-700.woff2",
-  "/fonts/overpass-latin-600.woff2",
-  "/fonts/overpass-latin-900.woff2",
   "/fonts/readex-pro-arabic-300.woff2",
   "/fonts/readex-pro-arabic-500.woff2",
   "/fonts/readex-pro-latin-300.woff2",

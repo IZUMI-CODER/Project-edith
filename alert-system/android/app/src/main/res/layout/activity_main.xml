@@ -141,29 +141,12 @@
             android:layout_height="48dp"
             android:contentDescription="@string/callVolume"
             android:max="100"
-            android:min="5" />
+            android:min="40" />
 
         <Button
             android:id="@+id/tryCall"
             style="@style/Wide"
             android:text="@string/try_call" />
-
-        <TextView
-            style="@style/Body"
-            android:text="@string/emergencyVolume" />
-
-        <SeekBar
-            android:id="@+id/emergencyVolume"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:contentDescription="@string/emergencyVolume"
-            android:max="100"
-            android:min="60" />
-
-        <Button
-            android:id="@+id/tryEmergency"
-            style="@style/Wide"
-            android:text="@string/try_emergency" />
 
         <TextView
             style="@style/Heading"

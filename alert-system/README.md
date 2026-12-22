@@ -22,13 +22,15 @@ Sender's browser ──► Cloudflare Worker ──┬─► direct line (WebSoc
 
 To let someone else send, open **Menu → People who can send → Invite someone** and pass on the link.
 
-**The four looks** (Menu → How it looks): *Household* starts with a person, *Panel* has everything on
-one screen, *Plain* is very large and asks one thing at a time, and *Night* is dark and works with one
-thumb. `/demo` shows them with a pretend family and sends nothing.
+**One button, one kind of alert.** Press **Alert** and the phone rings, even on silent, for up to 5
+minutes. The only button on that phone is **On my way**; answering is the only way to silence it
+there. The sender can cancel. With several phones, swipe or use the arrows to change person; the
+first in Settings → order comes up first, and Everyone is last.
 
-**Come here or Emergency.** Come here is one press and a chime. Emergency is two presses in two
-different places, with a siren at full volume. A double tap counts as one press, so a pocket or a
-shaky hand doesn't set it off, and there is nothing to type or hold down.
+**Settings** change the color, background, shape, style, lights, waiting animation, lettering and the
+messages shown while waiting. They're saved with the person, so they follow them between devices.
+The fun messages follow what has really happened, and problems are always said plainly. `/demo` shows
+it all with a pretend family and sends nothing.
 
 **What the statuses mean.** "Ringing" appears only after the phone reports that sound is coming out.
 A phone that stays quiet is shown as "No answer from the phone", with a way to try again.
@@ -36,8 +38,8 @@ A phone that stays quiet is shown as "No answer from the phone", with a way to t
 ## How an alert travels
 
 - **Direct line.** The app keeps a connection open to the site, which pings it every 30 seconds.
-  A phone that lost its connection gets what it missed when it reconnects: an emergency for up to
-  10 minutes, a "come here" for 3, a test for 2.
+  A phone that lost its connection gets what it missed when it reconnects: an alert for up to 5
+  minutes, a test for 2.
 - **Google push.** Sent at the same time. Neither route waits for the other, and the phone ignores
   the second copy.
 - **Voice messages** (up to 30 seconds) are fetched by the phone from the site, never through Google,
@@ -57,7 +59,7 @@ see [docs/SIGNING.md](docs/SIGNING.md).
 | Folder | What's in it |
 | --- | --- |
 | `worker/src` | The server: `family.js` (one per family), `hub.js` (direct lines), `lobby.js` (pairing codes, limits) |
-| `worker/public` | The site. No build step. `app/core` is shared by all looks, `app/faces` holds the four looks, `app/office` the setup and settings |
+| `worker/public` | The site. No build step. `app/core` is the shared logic, `app/faces` the button screen, `app/office` the setup and settings |
 | `worker/rollback` | The first version of the site, ready to put back with `npm run rollback` |
 | `android` | The app that rings |
 | `docs` | [PLAN.md](docs/PLAN.md) and [SIGNING.md](docs/SIGNING.md) |

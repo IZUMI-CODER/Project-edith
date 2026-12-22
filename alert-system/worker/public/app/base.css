@@ -1,4 +1,4 @@
-/* What all four interfaces have in common: sizes, focus, and nothing you'd notice. */
+/* What every screen has in common: sizes, focus, and nothing you'd notice. */
 *, *::before, *::after { box-sizing: border-box; }
 html { font-size: 100%; -webkit-text-size-adjust: 100%; }
 html[data-text="large"] { font-size: 118%; }
@@ -20,8 +20,6 @@ a { color: inherit; }
   min-height: 100dvh; overflow-x: clip; background: var(--paper); color: var(--ink); font-family: var(--font);
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
-.face[data-buttons="large"] { --b: 1.2; }
-.face[data-buttons="largest"] { --b: 1.42; }
 
 .notice-space:empty { display: none; }
 .notice-action { text-decoration: underline; font-weight: 700; padding: .4rem .2rem; }
@@ -30,10 +28,6 @@ a { color: inherit; }
 .voice-text { flex: 1 1 8rem; }
 .voice-small { min-height: 44px; padding: 0 .7rem; text-decoration: underline; }
 .other-alert button { text-decoration: underline; min-height: 44px; font-weight: 700; }
-
-/* Left or right hand is about the real hand, so it doesn't flip with the language. */
-.by-hand { direction: ltr; }
-.by-hand > * { direction: var(--dir); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

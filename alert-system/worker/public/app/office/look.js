@@ -1,28 +1,42 @@
-// How it looks: which interface, and how it's tuned.
-import { html, useState } from "../core/ui.js";
-import { ACCENTS, FACES, SIZES } from "../core/prefs.js";
+// Settings: how the button looks, moves and talks. The button stays in view while you choose.
+import { html, useEffect, useRef, useState } from "../core/ui.js";
+import { COLORS, OPTIONS } from "../core/prefs.js";
 import { quickMessages } from "../core/parts.js";
+import { Dial } from "../faces/dial.js";
 import { Button, Choice, Field, Form, Page } from "./parts.js";
+
+const any = (all) => all[Math.floor(Math.random() * all.length)];
 
 export function Look({ s, w, desk }) {
   const { prefs } = s;
-  const look = prefs.looks[prefs.face];
   const quick = quickMessages(s, w);
   const [draft, setDraft] = useState(0);
-  const sizes = SIZES.map((value) => ({ value, label: w.t(value) }));
+  const [show, setShow] = useState(0); // goes up each time the waiting lights should run
+  const [phase, setPhase] = useState("ready");
+  const timer = useRef(null);
+  useEffect(() => {
+    if (!show) return undefined;
+    setPhase("find");
+    timer.current = setTimeout(() => setPhase("ready"), 2600);
+    return () => clearTimeout(timer.current);
+  }, [show]);
+
+  const set = (change) => { desk.setPrefs(change); if (change.wait) setShow(show + 1); };
+  const pick = (key, title) => html`<${Choice} name=${key} legend=${w.t(title || `look_${key}`)} value=${prefs[key]} onPick=${(value) => set({ [key]: value })}
+    options=${OPTIONS[key].map((value) => ({ value, label: w.t(`${key}_${value}`) }))} />`;
   const move = (from, to) => {
     const ids = s.phones.map((p) => p.id);
     ids.splice(to, 0, ...ids.splice(from, 1));
     desk.setPrefs({ order: ids });
   };
-  return html`<${Page} w=${w} title=${w.t("settings")}>
-    <${Choice} className="faces" name="face" legend=${w.t("layout")} value=${prefs.face} onPick=${(face) => desk.setPrefs({ face })}
-      options=${FACES.map((f) => ({ value: f, label: w.t(`face_${f}`), about: w.t(`about_${f}`), className: `swatch-face face-${f}`, accent: prefs.looks[f].accent }))} />
-    <${Choice} className="accents" name="accent" legend=${w.t("accent")} value=${look.accent} onPick=${(accent) => desk.setLook({ accent })}
-      options=${ACCENTS[prefs.face].map((a) => ({ value: a, label: w.t(a), className: `swatch face-${prefs.face}`, accent: a }))} />
-    <${Choice} name="text" legend=${w.t("text_size")} value=${look.text} onPick=${(text) => desk.setLook({ text })} options=${sizes} />
-    <${Choice} name="buttons" legend=${w.t("button_size")} value=${look.buttons} onPick=${(buttons) => desk.setLook({ buttons })} options=${sizes} />
-    <${Choice} name="hand" legend=${w.t("hand")} value=${look.hand} onPick=${(hand) => desk.setLook({ hand })} options=${["left", "right"].map((value) => ({ value, label: w.t(value) }))} />
+  return html`<${Page} w=${w} title=${w.t("settings")} back="#/">
+    <div class="preview"><${Dial} office prefs=${prefs} phase=${phase} label=${w.t("alert")} onPress=${() => setShow(show + 1)} /></div>
+    <p class="hint">${w.t("preview_hint")}</p>
+    <${Choice} className="colors" name="color" legend=${w.t("look_color")} value=${prefs.color} onPick=${(color) => set({ color })}
+      options=${OPTIONS.color.map((c) => ({ value: c, label: w.t(`color_${c}`), style: { "--swatch": COLORS[c] } }))} />
+    ${pick("bg")}${pick("shape")}${pick("style")}${pick("wait")}${pick("lights")}${pick("font")}${pick("talk")}
+    <${Button} kind="line" onClick=${() => set(Object.fromEntries(["color", "bg", "shape", "style", "wait", "lights", "font"].map((k) => [k, any(OPTIONS[k])])))}>${w.t("surprise")}<//>
+    ${pick("text", "text_size")}
     <${Choice} name="lang" legend=${w.t("language")} value=${prefs.lang} onPick=${(lang) => desk.setPrefs({ lang })} options=${[{ value: "en", label: "English" }, { value: "ar", label: "العربية" }]} />
     ${s.phones.length > 1 && html`<section><h2>${w.t("phone_order")}</h2>
       <ol class="rows order">${s.phones.map((p, i) => html`<li key=${p.id}><strong dir="auto">${p.name}</strong>

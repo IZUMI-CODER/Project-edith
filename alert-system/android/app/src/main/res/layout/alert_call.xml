@@ -8,76 +8,70 @@
   <LinearLayout
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:gravity="center_horizontal"
     android:orientation="vertical"
-    android:padding="28dp">
+    android:padding="24dp">
 
     <TextView
+        android:id="@+id/sender"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="28dp"
-        android:text="@string/come_here"
-        android:textColor="@color/white"
-        android:textSize="20sp" />
+        android:layout_marginTop="16dp"
+        android:ellipsize="end"
+        android:fontFamily="sans-serif"
+        android:gravity="center"
+        android:maxLines="2"
+        android:textColor="@color/call_ink"
+        android:textSize="44sp"
+        android:textStyle="bold" />
 
     <TextView
         android:id="@+id/message"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:fontFamily="sans-serif-light"
-        android:textColor="@color/white"
-        android:textSize="38sp" />
+        android:layout_marginTop="12dp"
+        android:gravity="center"
+        android:textColor="@color/call_ink"
+        android:textSize="26sp" />
 
     <TextView
         android:id="@+id/details"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
-        android:textColor="@color/white"
-        android:textSize="19sp" />
-
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
-        android:layout_marginBottom="20dp"
-        android:text="@string/not_emergency"
-        android:textColor="@color/white"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:textColor="@color/call_ink"
         android:textSize="17sp" />
 
     <Space
         android:layout_width="0dp"
-        android:layout_height="0dp"
+        android:layout_height="24dp"
         android:layout_weight="1" />
 
     <Button
         android:id="@+id/coming"
-        style="@style/Answer"
-        android:background="@drawable/answer_light"
+        android:layout_width="240dp"
+        android:layout_height="248dp"
+        android:background="@drawable/answer_round"
+        android:gravity="center"
+        android:stateListAnimator="@null"
         android:text="@string/on_my_way"
-        android:textColor="@color/call" />
-
-    <Button
-        android:id="@+id/ok"
-        style="@style/Answer"
-        android:background="@drawable/answer_light"
-        android:text="@string/im_ok"
-        android:textColor="@color/call" />
-
-    <Button
-        android:id="@+id/stop"
-        style="@style/Answer"
-        android:background="@drawable/answer_outline"
-        android:text="@string/stop_sound"
-        android:textColor="@color/white" />
+        android:textAllCaps="false"
+        android:textColor="@color/call_ink"
+        android:textSize="32sp"
+        android:textStyle="bold" />
 
     <Button
         android:id="@+id/replay"
-        style="@style/Answer"
-        android:background="@drawable/answer_outline"
-        android:minHeight="60dp"
+        style="?android:attr/borderlessButtonStyle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:minHeight="56dp"
+        android:stateListAnimator="@null"
         android:text="@string/play_again"
-        android:textColor="@color/white"
+        android:textAllCaps="false"
+        android:textColor="@color/call_ink"
         android:textSize="19sp"
         android:visibility="gone" />
   </LinearLayout>

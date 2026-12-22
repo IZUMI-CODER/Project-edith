@@ -25,7 +25,7 @@ test("alerts are gone after 90 days even if nobody sends again", async (t) => {
   const w = await fresh(t);
   const { browser } = await w.family();
   await w.pairedPhone(browser, "Kitchen");
-  await browser.post("/alerts", { kind: "emergency" });
+  await browser.post("/alerts", { kind: "call" });
   assert.equal((await history(browser)).length, 1);
   await w.later(91 * DAY);
   await wakeUp(browser);

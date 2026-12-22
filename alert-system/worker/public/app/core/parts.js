@@ -1,5 +1,4 @@
-// Unstyled pieces every interface uses, so messages, recording and trouble behave the same
-// everywhere. Each interface's stylesheet gives them their looks.
+// Unstyled pieces shared by the sending screen and the menu pages.
 import { html, useEffect, useRef, useState, useTick, cx } from "./ui.js";
 import { readAlert } from "./status.js";
 import { MAX_MESSAGE } from "./desk.js";
@@ -121,12 +120,6 @@ export function useAlert(s, desk) {
   const alert = s.alert && readAlert(s.alert, desk.now());
   useTick(!!alert && !alert.settled);
   return alert;
-}
-
-// Seconds until the emergency cover closes, or null when it's closed.
-export function useCover(s) {
-  useTick(!!s.armed, 250);
-  return s.armed ? Math.max(1, Math.ceil((s.armed.until - Date.now()) / 1000)) : null;
 }
 
 export function stoppedText(s, w) {

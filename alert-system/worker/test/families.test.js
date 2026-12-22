@@ -13,7 +13,7 @@ test("two families with the same names never see or ring each other", async () =
   const phoneB = await w.pairedPhone(b.browser, "Dad");
   const live = await b.browser.live();
 
-  const { alert } = await a.browser.post("/alerts", { kind: "emergency", message: "private" });
+  const { alert } = await a.browser.post("/alerts", { kind: "call", message: "private" });
   await phoneA.next("alert");
   assert.equal(phoneB.got.length, 0);
   assert.ok(!w.sends.some((s) => s.token === phoneB.push));
@@ -95,7 +95,7 @@ test("removing someone signs out all their devices at once", async () => {
   const { id } = (await sami.get("/me")).me;
   await owner.del(`/members/${id}`);
   assert.equal((await sami.get("/me")).status, 401);
-  assert.equal((await sami.post("/alerts", { kind: "emergency" })).status, 401);
+  assert.equal((await sami.post("/alerts", { kind: "call" })).status, 401);
   await until(() => live.cutOff(), "the open page to be cut off");
 });
 
@@ -137,7 +137,7 @@ test("another website can't use a signed-in browser", async () => {
   const { browser } = await w.family();
   await w.pairedPhone(browser, "Kitchen");
   const evil = { origin: "https://evil.example" };
-  const body = JSON.stringify({ kind: "emergency" });
+  const body = JSON.stringify({ kind: "call" });
   assert.equal((await browser.raw("POST", "/api/v1/alerts", { body, headers: { ...evil, "content-type": "application/json" } })).status, 403);
   assert.equal((await browser.raw("POST", "/api/v1/alerts", { body, headers: { "content-type": "text/plain" } })).status, 415);
   assert.equal((await browser.live(evil)).status, 403);

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="emergency">#B80F0A</color>
-    <color name="call">#0E4D64</color>
+    <color name="call">#F07800</color>
+    <color name="call_ink">#1D2123</color>
     <color name="test">#FFC800</color>
     <color name="test_ink">#16150F</color>
     <color name="ready">#1B6B3A</color>

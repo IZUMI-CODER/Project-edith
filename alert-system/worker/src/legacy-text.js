@@ -1,19 +1,11 @@
-// The first version of the phone app shows the message on one red screen whatever the
-// level, so for those phones the words have to say how serious it is.
+// The first version of the phone app shows only the message, so for those phones a test has
+// to say it's a test in words.
 const TEXT = {
-  en: {
-    call: ["NOT AN EMERGENCY.", "Please come."],
-    emergency: ["EMERGENCY.", "Help is needed now."],
-    test: ["THIS IS ONLY A TEST.", "Nobody needs help."],
-  },
-  ar: {
-    call: ["ليست حالة طارئة.", "تعال من فضلك."],
-    emergency: ["حالة طارئة.", "نحتاج المساعدة الآن."],
-    test: ["هذا اختبار فقط.", "لا أحد يحتاج المساعدة."],
-  },
+  en: { call: "Please come.", test: "Nobody needs help.", label: "THIS IS ONLY A TEST." },
+  ar: { call: "مطلوب حضورك.", test: "لا أحد يحتاج المساعدة.", label: "هذا اختبار فقط." },
 };
 
 export function legacyText(kind, message, lang) {
-  const [label, plain] = (TEXT[lang] || TEXT.en)[kind];
-  return `${label} ${message || plain}`;
+  const text = TEXT[lang] || TEXT.en;
+  return kind === "test" ? `${text.label} ${message || text.test}` : message || text.call;
 }

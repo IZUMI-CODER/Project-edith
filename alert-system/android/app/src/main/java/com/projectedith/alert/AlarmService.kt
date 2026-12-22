@@ -26,7 +26,7 @@ import java.io.File
 import kotlin.concurrent.thread
 
 /**
- * Rings until answered, stopped by the sender, or out of time. Plays on the alarm stream,
+ * Rings until answered ("On my way"), stopped by the sender, or out of time. Plays on the alarm stream,
  * which the silent switch doesn't mute, turns that stream to max, and with Do Not Disturb
  * access lets alarms through for as long as it rings. Everything is put back after.
  *
@@ -44,7 +44,6 @@ class AlarmService : Service() {
         private const val CHECK_SOUND_MS = 400L
         private const val TAG = "AlarmService"
 
-        const val REPLY_OK = "ok"
         const val REPLY_COMING = "coming"
 
         /** The alert ringing right now, if any. */
@@ -143,7 +142,7 @@ class AlarmService : Service() {
         val busy = before != null && !answered && alert.kind.weight < before.kind.weight
         show(if (busy) before!! else alert)
         if (busy) {
-            // Never let "come here" or a test talk over an emergency.
+            // Never let a test talk over a real alert.
             Notifications.showMissed(this, alert)
             Reports.add(this, alert, Reports.PROBLEM, problem = "busy")
             return
@@ -199,7 +198,7 @@ class AlarmService : Service() {
             .also { audio.requestAudioFocus(it) }
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "edith:alarm")
-            .apply { acquire(Kind.EMERGENCY.ringMs + 60_000) }
+            .apply { acquire(Kind.CALL.ringMs + 60_000) }
     }
 
     private fun startSound(alert: Alert) {
@@ -265,8 +264,7 @@ class AlarmService : Service() {
             getSystemService(Vibrator::class.java)
         }
         val pattern = when (kind) {
-            Kind.EMERGENCY -> longArrayOf(0, 900, 250)
-            Kind.CALL -> longArrayOf(0, 180, 160, 180, 1880)
+            Kind.CALL -> longArrayOf(0, 500, 250, 500, 1200)
             Kind.TEST -> longArrayOf(0, 120, 2880)
         }
         // Deprecated on API 33, but the AudioAttributes overload is what marks it as an alarm buzz.

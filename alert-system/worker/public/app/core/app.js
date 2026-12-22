@@ -1,5 +1,6 @@
 // Decides what's on screen: sending, or one of the other pages.
-import { Face, LAYOUTS } from "./face.js";
+import ButtonScreen from "../faces/button.js";
+import { Face } from "./face.js";
 import { html, useEffect, useState, useStore } from "./ui.js";
 import { speak } from "./words.js";
 
@@ -25,10 +26,9 @@ export function App({ desk }) {
   // The sending screen comes first; the rest follows once it's up.
   useEffect(() => { officeCode().then(setOffice).catch(() => {}); }, []);
 
-  const Layout = LAYOUTS[s.prefs.face];
   const home = s.boot === "ready" && !route.length && !s.recovery && !entry;
   let body = null;
-  if (home) body = html`<${Layout} key=${s.prefs.face} s=${s} w=${w} desk=${desk} />`;
+  if (home) body = html`<${ButtonScreen} s=${s} w=${w} desk=${desk} />`;
   else if (s.boot === "unreachable" && !entry) body = html`<main class="front"><h1>Edith Alert</h1><p class="trouble" role="alert">${w.t("unreachable")}</p></main>`;
   else if (office && entry) {
     const Entry = office[entry];

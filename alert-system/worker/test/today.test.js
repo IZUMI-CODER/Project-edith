@@ -65,15 +65,15 @@ test("a sender's first visit swaps the shared password for a sign-in and keeps t
   assert.deepEqual(seen.phones.map((p) => [p.name, p.old, p.paired]), [["leila", true, true], ["Dad", true, true]]);
   assert.deepEqual([seen.me.name, seen.me.owner, seen.family.needsOwner], ["Omar", false, true]);
 
-  const { alert } = await browser.post("/alerts", { kind: "emergency", message: "Fire" });
-  assert.equal((await phone.next("alert")).message, "EMERGENCY. Fire");
+  const { alert } = await browser.post("/alerts", { kind: "call", message: "Fire" });
+  assert.equal((await phone.next("alert")).message, "Fire");
   const row = alert.phones.find((p) => p.name === "leila");
   assert.deepEqual([row.confirms, row.direct, row.push, row.received], [false, "sent", "sent", null]);
 
   await browser.post("/alerts", { kind: "test" });
   await until(() => phone.got.some((m) => /^THIS IS ONLY A TEST/.test(m.message)), "a clearly labelled test");
   await browser.post("/alerts", { kind: "call", message: "Dinner" });
-  await until(() => phone.got.some((m) => m.message === "NOT AN EMERGENCY. Dinner"), "a clearly labelled call");
+  await until(() => phone.got.some((m) => m.message === "Dinner"), "a clearly labelled call");
 });
 
 test("an old phone ignores repeats of an id, so a retry gets a new one, the same on both routes", async (t) => {
@@ -85,7 +85,7 @@ test("an old phone ignores repeats of an id, so a retry gets a new one, the same
   const browser = await oldSenderMovesIn(w);
   const voice = crypto.randomUUID();
   await browser.uploadVoice(voice, Buffer.from("sound"));
-  const { alert } = await browser.post("/alerts", { kind: "emergency", voice });
+  const { alert } = await browser.post("/alerts", { kind: "call", voice });
   await phone.next("alert");
   await browser.post(`/alerts/${alert.id}/retry`);
   const again = await until(() => phone.got.find((m) => m.type === "alert" && m.id !== alert.id), "a second ring");
@@ -123,7 +123,7 @@ test("removing one of today's phones stops it everywhere, and it can't come back
   await browser.del(`/phones/${phones[0].id}`);
   await until(() => phone.cutOff(), "its line to close");
   assert.equal(await phone.connect(), 410);
-  const { alert } = await browser.post("/alerts", { kind: "emergency" });
+  const { alert } = await browser.post("/alerts", { kind: "call" });
   assert.deepEqual(alert.phones.map((p) => p.name), ["Dad"]);
   const viaOldPage = await oldPage(w)("/send", { names: ["leila"], message: "x" });
   assert.deepEqual([viaOldPage.status, viaOldPage.sent], [502, []]);

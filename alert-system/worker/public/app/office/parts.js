@@ -111,7 +111,7 @@ export function QR({ text, label }) {
 
 export function Choice({ name, legend, options, value, onPick, className }) {
   return html`<fieldset class=${cx("choice", className)}><legend>${legend}</legend>
-    ${options.map((o) => html`<label class=${cx("option", o.className)} data-accent=${o.accent}>
+    ${options.map((o) => html`<label class=${cx("option", o.className)} style=${o.style}>
       <input type="radio" name=${name} value=${o.value} checked=${value === o.value} onChange=${() => onPick(o.value)} />
       <span class="option-text">${o.label}${o.about && html`<small>${o.about}</small>`}</span></label>`)}
   </fieldset>`;

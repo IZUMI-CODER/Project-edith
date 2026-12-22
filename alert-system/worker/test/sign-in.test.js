@@ -51,7 +51,7 @@ test("an attacker using every guess, from many places, can't stop the family", a
   }
   assert.equal((await guess(w.browser(), code, PASSWORD)).status, 429, "a device we've never seen has to wait");
 
-  const { status } = await browser.post("/alerts", { kind: "emergency" });
+  const { status } = await browser.post("/alerts", { kind: "call" });
   assert.equal(status, 200, "a signed-in device sends as if nothing happened");
   await phone.next("alert");
   assert.equal((await guess(tablet, code, PASSWORD)).status, 200, "a device we know has its own allowance");

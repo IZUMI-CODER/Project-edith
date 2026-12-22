@@ -28,10 +28,10 @@ export const LIMITS = {
   prefsBytes: 8_000,
 };
 
-export const KINDS = ["call", "emergency", "test"];
-// How long Google may hold an alert for a phone it can't reach. A late "come here" or
-// test is only confusing; a late emergency still matters.
-const PUSH_SECONDS = { call: 180, test: 120, emergency: 600, stop: 600 };
+export const KINDS = ["call", "test"];
+// How long Google may hold an alert for a phone it can't reach. Much later than
+// this, "come to the kitchen" is only confusing.
+const PUSH_SECONDS = { call: 300, test: 120, stop: 600 };
 const STATES = ["received", "ringing", "dismissed", "replied", "problem"];
 const REPLIES = ["ok", "coming"];
 
@@ -654,7 +654,8 @@ export class Family extends DurableObject {
   // ---- alerts ----
 
   async #send(who, input) {
-    const kind = KINDS.includes(input.kind) ? input.kind : null;
+    // There used to be a second, more serious kind. A page still open from then may ask for it.
+    const kind = input.kind === "emergency" ? "call" : KINDS.includes(input.kind) ? input.kind : null;
     if (!kind) return no(400, "bad_request");
     const message = String(input.message ?? "").trim();
     if ([...message].length > LIMITS.message) return no(400, "message_long");
@@ -1117,7 +1118,7 @@ export class Family extends DurableObject {
     if (type === "stop") {
       // Stop whatever these phones are ringing for.
       const now = this.now();
-      alert = { id: crypto.randomUUID(), kind: "emergency", message: "", sender, at: now, stopped: now, stopped_by: sender };
+      alert = { id: crypto.randomUUID(), kind: "call", message: "", sender, at: now, stopped: now, stopped_by: sender };
       const rows = phones.map((p) => ({ phone: p.id, attempt: 1 }));
       await this.#transmit(alert, phones, rows);
       return this.#oldResult(asked, rows, failed);
@@ -1131,8 +1132,8 @@ export class Family extends DurableObject {
       }));
       if (!saved.ok) voiceId = null;
     }
-    // The previous page had one kind of alert. Treat it as the serious kind.
-    const result = await this.#sound({ kind: "emergency", message, voice: voiceId, phones, sender, senderId: null });
+    // The previous page's alerts are ordinary alerts here.
+    const result = await this.#sound({ kind: "call", message, voice: voiceId, phones, sender, senderId: null });
     return this.#oldResult(asked, result.alert.phones.map((d) => ({ ...d, phone: d.id })), failed);
   }
 
