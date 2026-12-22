@@ -35,6 +35,8 @@ const PUSH_SECONDS = { call: 180, test: 120, emergency: 600, stop: 600 };
 const STATES = ["received", "ringing", "dismissed", "replied", "problem"];
 const REPLIES = ["ok", "coming"];
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
 const no = (status, error, extra = {}) => ({ ok: false, status, error, ...extra });
 const yes = (extra = {}) => ({ ok: true, ...extra });
 
@@ -638,15 +640,19 @@ export class Family extends DurableObject {
     const phones = this.#rows("SELECT * FROM phones ORDER BY created")
       .filter((p) => (p.hash || p.topic) && (!wanted || wanted.has(p.id)));
     if (!phones.length) return no(400, "no_phones");
-    const voice = /^[0-9a-f-]{36}$/.test(input.voice || "") ? input.voice : null;
-    return this.#sound({ kind, message, voice, phones, sender: who.name, senderId: who.id });
+    const voice = UUID.test(input.voice || "") ? input.voice : null;
+    // The sender's page picks the id, so that when a reply gets lost and it asks again,
+    // the family rings once and not twice.
+    const id = UUID.test(input.id || "") ? input.id : crypto.randomUUID();
+    if (this.#row("SELECT id FROM alerts WHERE id = ?", id)) return this.#oneAlert({ id });
+    return this.#sound({ id, kind, message, voice, phones, sender: who.name, senderId: who.id });
   }
 
   // Sends first and keeps records second. If this family's storage is full or broken the
   // alert still goes out; it just won't be in the history.
-  async #sound({ kind, message, voice, phones, sender, senderId }) {
+  async #sound({ id = crypto.randomUUID(), kind, message, voice, phones, sender, senderId }) {
     const alert = {
-      id: crypto.randomUUID(), kind, message, sender, sender_id: senderId, voice,
+      id, kind, message, sender, sender_id: senderId, voice,
       at: this.now(), stopped: null, stopped_by: null,
     };
     const rows = phones.map((p) => ({
@@ -667,7 +673,7 @@ export class Family extends DurableObject {
     });
     await this.#transmit(alert, phones, rows);
     this.#keep(() => this.#forgetOld());
-    return yes({ alert: this.#alertView(alert, this.#deliveries(alert.id, rows)) });
+    return yes({ now: this.now(), alert: this.#alertView(alert, this.#deliveries(alert.id, rows)) });
   }
 
   #keep(write) {
@@ -900,7 +906,7 @@ export class Family extends DurableObject {
   async #putVoice(id, request) {
     const fail = (status, error) => Response.json(no(status, error), { status });
     const mime = (request.headers.get("content-type") || "").split(";")[0].trim();
-    if (!/^[0-9a-f-]{36}$/.test(id || "") || !/^audio\/[a-z0-9.+-]+$/.test(mime)) return fail(400, "bad_request");
+    if (!UUID.test(id || "") || !/^audio\/[a-z0-9.+-]+$/.test(mime)) return fail(400, "bad_request");
     if (Number(request.headers.get("content-length") || 0) > LIMITS.voiceBytes) return fail(413, "voice_long");
     const data = await request.arrayBuffer();
     if (!data.byteLength) return fail(400, "bad_request");

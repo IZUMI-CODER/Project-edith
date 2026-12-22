@@ -183,6 +183,17 @@ test("history remembers who sent what, newest first", async () => {
   assert.equal((await browser.get("/alerts")).alerts.length, 0);
 });
 
+test("asking again after a lost reply doesn't ring twice", async () => {
+  const { browser } = await w.family();
+  const phone = await w.pairedPhone(browser, "Kitchen");
+  const id = crypto.randomUUID();
+  const [a, b] = await Promise.all([browser.post("/alerts", { id, kind: "emergency" }), browser.post("/alerts", { id, kind: "emergency" })]);
+  assert.deepEqual([a.alert.id, b.alert.id], [id, id]);
+  await phone.next("alert");
+  assert.equal(phone.got.filter((m) => m.type === "alert").length, 1);
+  assert.equal(w.sends.filter((s) => s.token === phone.push).length, 1);
+});
+
 test("bad requests are refused before anything rings", async () => {
   const { browser } = await w.family();
   assert.equal((await browser.post("/alerts", { kind: "call" })).error, "no_phones");

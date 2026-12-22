@@ -15,6 +15,7 @@
     <string name="on_my_way">On my way</string>
     <string name="im_ok">I’m OK</string>
     <string name="stop_sound">Stop the sound</string>
+    <string name="stop_short">Stop</string>
     <string name="play_again">Play the voice message again</string>
     <string name="told">%1$s will see: %2$s</string>
     <string name="missed">Missed: %1$s</string>

@@ -73,7 +73,7 @@ object Notifications {
                 builder.addAction(action(31, R.string.on_my_way, AlarmService.REPLY_COMING))
                 builder.addAction(action(32, R.string.im_ok, AlarmService.REPLY_OK))
             }
-            builder.addAction(action(33, R.string.stop_sound, null))
+            builder.addAction(action(33, R.string.stop_short, null))
         }
         return builder.build()
     }

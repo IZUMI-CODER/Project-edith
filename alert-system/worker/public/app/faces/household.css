@@ -1,0 +1,76 @@
+/* A painted front door with paper name cards and metal bell pushes. The accent is the paint. */
+.face-household {
+  --ink: #fff; --ink-soft: #e6eae8; --rule: #ffffff66; --card: #fdfefc; --card-ink: #1c211f; --card-soft: #4f5754; --focus: #fff; --radius: 4px; --accent-ink: #fff;
+  --font: "Alegreya Sans", "Markazi", system-ui, sans-serif; --paper: var(--accent);
+}
+.face-household[data-accent="spruce"] { --accent: #1f4239; }
+.face-household[data-accent="navy"] { --accent: #1c3454; }
+.face-household[data-accent="plum"] { --accent: #4b2542; }
+.face-household[data-accent="slate"] { --accent: #37424a; }
+.face-household[data-accent="olive"] { --accent: #454720; }
+
+.household { max-width: 34rem; margin: 0 auto; padding: 1.1rem 1.1rem 2.5rem; font-size: 1.2rem; line-height: 1.35; }
+.household > header { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.household h1 { font-size: 2.1rem; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.household .menu-link { font-size: 1.15rem; }
+
+.household .plates { display: grid; gap: .7rem; }
+.household .plate { background: var(--card); color: var(--card-ink); border-radius: 4px; box-shadow: 0 0 0 1px #00000059, 0 0 0 5px #ffffff2e; --focus: #1c211f; margin: 5px; }
+.household .card { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 1rem; width: 100%; min-height: calc(4.6rem * var(--b)); padding: .65rem 1rem; text-align: start; }
+.household .name { font-size: 1.85rem; font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
+.household:lang(ar) .name { line-height: 1.25; }
+.household .state { grid-column: 1; color: var(--card-soft); font-size: 1.08rem; }
+.household .state.quiet { color: #8c0b07; }
+.household .card .name:has(+ .bell) { grid-row: 1 / span 2; }
+.household .bell { grid-column: 2; grid-row: 1 / span 2; width: 2.9rem; height: 2.9rem; border-radius: 50%; border: 2px solid #59615e;
+  background: radial-gradient(circle, #59615e 0 .16rem, #d4d9d6 .17rem .78rem, #59615e .8rem .88rem, #eef1ef .9rem); }
+.household .card:active .bell, .household .open .bell { background: radial-gradient(circle, #fff 0 .16rem, var(--accent) .17rem .72rem, #59615e .74rem .88rem, #eef1ef .9rem); }
+
+.household .choices { display: grid; gap: .8rem; padding: .3rem 1rem 1rem; }
+.household .two { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; direction: ltr; }
+.household .two > * { direction: var(--dir); }
+.face[data-hand="right"] .household .two .come { order: 2; }
+.household .two button, .household .sure button, .household .after button { min-height: calc(4.4rem * var(--b)); padding: .4rem .6rem; border-radius: 4px; font-size: 1.45rem; font-weight: 700; line-height: 1.15; }
+.household .come { background: var(--accent); color: #fff; }
+.household .emergency, .household .send-now, .household .halt { background: var(--danger); color: #fff; }
+.household .two button:disabled { background: #59615e; }
+.household .sure { display: grid; gap: .7rem; margin: 0 -1rem -1rem; padding: 1rem; background: #fff; border-top: 6px solid var(--danger); }
+.household .sure p { font-size: 1.5rem; font-weight: 700; line-height: 1.2; }
+.household .send-now { min-height: calc(5.4rem * var(--b)) !important; font-size: 1.7rem !important; }
+.household .not-now { border: 2px solid #1c211f; }
+
+.household .message-box input { width: 100%; min-height: calc(3.1rem * var(--b)); padding: .3rem .1rem; background: none; border: 0; border-bottom: 2px solid #1c211f; border-radius: 0; font-size: 1.25rem; }
+.household .message-box input::placeholder { color: var(--card-soft); opacity: 1; }
+.household .quick { display: flex; flex-wrap: wrap; gap: 0 1.1rem; }
+.household .quick button { min-height: calc(2.75rem * var(--b)); text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; }
+.household .quick button[aria-pressed="true"] { font-weight: 700; text-decoration-thickness: 3px; }
+.household .voice .record { min-height: calc(3.1rem * var(--b)); padding: 0 1rem; border: 2px solid #1c211f; border-radius: 4px; font-weight: 700; }
+.household .voice.recording .record { background: var(--danger); border-color: var(--danger); color: #fff; }
+.household .choices .test { justify-self: start; min-height: 44px; padding: 0 .9rem; background: var(--test); color: var(--test-ink); border-radius: 4px; }
+
+/* What happened, written on the plate, with a mark down the side as well as the words. */
+.household .told { position: relative; overflow: hidden; }
+.household .told .card { grid-template-columns: 1fr; padding-inline-start: 1.7rem; }
+.household .told::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: .75rem; background: repeating-linear-gradient(0deg, #aab1ae 0 5px, #fdfefc 5px 10px); }
+.household .told[data-tone="busy"]::before { background: #e39a00; animation: ring 1s steps(2, jump-none) infinite; }
+.household .told[data-tone="good"]::before { background: #1b6b3f; }
+.household .told[data-tone="bad"]::before { background: var(--danger); }
+.household .told[data-tone="bad"] .state { color: #8c0b07; }
+.household .told[data-tone="good"] .state { color: #14512f; }
+.household .again { margin: 0 1.7rem .9rem; min-height: calc(3rem * var(--b)); padding: 0 1.2rem; border: 2px solid #1c211f; border-radius: 4px; font-weight: 700; }
+@keyframes ring { from { opacity: 1; } to { opacity: .25; } }
+.household .sent-line { margin-bottom: .8rem; font-size: 1.3rem; }
+.household .sent-line span { display: block; margin-top: .4rem; padding: .5rem .8rem; background: var(--test); color: var(--test-ink); border-radius: 4px; }
+.household .after { position: sticky; bottom: 0; display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; margin: 1rem -1.1rem 0; padding: .8rem 1.1rem max(.8rem, env(safe-area-inset-bottom)); background: var(--accent); }
+.household .after > :only-child { grid-column: 1 / -1; }
+.household .finish { border: 2px solid #fff; }
+.household .halt { box-shadow: 0 0 0 2px #fff; }
+.household .notice { margin-bottom: 1rem; padding: .8rem 1rem; background: #fff; color: #8c0b07; border-radius: 4px; font-weight: 700; --focus: #8c0b07; }
+.household .other-alert { margin-bottom: 1rem; }
+.household .no-phones .go { display: inline-block; margin-top: 1rem; padding: .9rem 1.4rem; background: #fff; color: var(--card-ink); font-weight: 700; border-radius: 4px; text-decoration: none; }
+
+@media (min-width: 60rem) {
+  .household { max-width: 64rem; padding: 2.5rem 2rem; }
+  .household .plates { grid-template-columns: 1fr 1fr; align-items: start; gap: 1rem 1.4rem; }
+  .household .after { max-width: 34rem; }
+}

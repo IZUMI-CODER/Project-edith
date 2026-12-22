@@ -147,6 +147,7 @@ class AlarmService : Service() {
             Notifications.showMissed(this, alert)
             return
         }
+        openAlertScreen(alert)
         if (before == null) takeOverSound() else silence()
         current = alert
         answered = false
@@ -158,6 +159,12 @@ class AlarmService : Service() {
         handler.postDelayed(soundDone, SOUND_BEFORE_VOICE_MS)
         if (alert.hasVoice) loadVoice(alert)
         onChange?.invoke(alert)
+    }
+
+    // The notification opens the alert over a locked phone. On one that's in use Android only
+    // shows a banner, so ask directly too. Android ignores this when it doesn't allow it.
+    private fun openAlertScreen(alert: Alert) {
+        runCatching { startActivity(AlertActivity.intent(this, alert, startAlarm = false)) }
     }
 
     private fun show(alert: Alert) {

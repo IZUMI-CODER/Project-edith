@@ -3,7 +3,7 @@
     <string name="app_name">Edith Alert</string>
     <string name="emergency">طوارئ</string>
     <string name="emergency_text">نحتاج المساعدة الآن.</string>
-    <string name="come_here">تعال من فضلك</string>
+    <string name="come_here">مطلوب حضورك</string>
     <string name="come_here_text">هناك من يريدك أن تأتي.</string>
     <string name="wants_you">%1$s يطلب حضورك.</string>
     <string name="not_emergency">هذه ليست حالة طارئة.</string>
@@ -15,12 +15,13 @@
     <string name="on_my_way">أنا في الطريق</string>
     <string name="im_ok">أنا بخير</string>
     <string name="stop_sound">أوقف الصوت</string>
+    <string name="stop_short">إيقاف</string>
     <string name="play_again">أعد تشغيل الرسالة الصوتية</string>
     <string name="told">سيرى %1$s: %2$s</string>
     <string name="missed">تنبيه فائت: %1$s</string>
     <string name="stopped_by">أوقف %1$s التنبيه</string>
     <string name="channel_emergency">حالات الطوارئ</string>
-    <string name="channel_call">«تعال من فضلك» والتجارب</string>
+    <string name="channel_call">«مطلوب حضورك» والتجارب</string>
     <string name="channel_info">التنبيهات الفائتة والموقوفة</string>
     <string name="channel_ready">جاهز للتنبيهات</string>
     <string name="channel_ready_about">يُبقي Edith Alert يعمل كي لا يفوتك شيء. اتركه مفعّلاً.</string>
@@ -71,9 +72,9 @@
     <string name="sound_about">كلاهما يرنّ حتى والهاتف صامت. للطوارئ صفارة خاصة دائماً لتميّزها في الظلام.</string>
     <string name="sound_chime">جرس</string>
     <string name="sound_beeps">صفير متقطع</string>
-    <string name="callVolume">صوت «تعال من فضلك»</string>
+    <string name="callVolume">صوت «مطلوب حضورك»</string>
     <string name="emergencyVolume">صوت الطوارئ. لا يمكن خفضه إلى حد لا يُسمع.</string>
-    <string name="try_call">جرّب «تعال من فضلك»</string>
+    <string name="try_call">جرّب «مطلوب حضورك»</string>
     <string name="try_emergency">جرّب صفارة الطوارئ (عالية)</string>
     <string name="app_title">التطبيق</string>
     <string name="version">الإصدار %1$s (%2$d)</string>
