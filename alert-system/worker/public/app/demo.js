@@ -10,7 +10,7 @@ const ask = new URLSearchParams(location.search);
 const lang = ask.get("lang") || firstLanguage();
 const face = FACES.includes(ask.get("face")) ? ask.get("face") : "household";
 const look = { accent: ask.get("accent"), text: ask.get("text"), buttons: ask.get("buttons"), hand: ask.get("hand") };
-const cache = { read: () => null, write() {}, writeLook() {}, clear() {} };
+const cache = { read: () => null, write() {}, writeLook() {}, readDone: () => [], writeDone() {}, clear() {} };
 const desk = createDesk(demoApi(lang, { prefs: { face, lang, looks: { [face]: look } }, empty: ask.has("empty") }), { cache, lang });
 window.desk = desk;
 

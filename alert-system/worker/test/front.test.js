@@ -89,7 +89,7 @@ function setup(t, { post } = {}) {
     listen(fn) { news = fn; return () => {}; },
     putVoice: async () => {},
   };
-  const desk = createDesk(api, { cache: { read: () => null, write() {}, writeLook() {}, clear() {} }, lang: "en" });
+  const desk = createDesk(api, { cache: { read: () => null, write() {}, writeLook() {}, readDone: () => [], writeDone() {}, clear() {} }, lang: "en" });
   return { desk, calls, news: (m) => news(m), posts: () => calls.filter((c) => c.path === "/alerts") };
 }
 
