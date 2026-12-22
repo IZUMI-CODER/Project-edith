@@ -64,7 +64,7 @@
 .panel .recording .record { background: var(--danger); color: #fff; }
 .panel .voice-text { font-size: .92rem; }
 
-.panel .controls { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem .6rem; align-content: end; align-items: stretch;
+.panel .controls { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem .6rem; align-self: end; align-items: stretch;
   position: sticky; bottom: 0; z-index: 2; margin: 0 -.65rem -.65rem; padding: .65rem .65rem 1rem; background: var(--paper); border-top: 1px solid var(--edge); }
 .panel .big { min-height: calc(6.4rem * var(--b)); font-size: 1.3rem; font-weight: 700; text-align: center; }
 .panel .come { background: var(--accent); color: var(--accent-ink); border-color: #0d0f0c; box-shadow: 0 5px 0 #0d0f0c; }

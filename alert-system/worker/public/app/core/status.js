@@ -2,6 +2,9 @@
 // phone itself said so; everything else is described as what we did, not what happened.
 
 export const WAIT_FOR_PHONE_MS = 15_000;
+// A phone that has the alert starts ringing within a second or two. If it still hasn't said
+// so after this long, something on it is in the way.
+export const WAIT_FOR_RING_MS = 20_000;
 
 // tone: waiting | good | busy | bad | unsure. Faces choose how each looks, but the words
 // are always shown too, so nothing depends on color.
@@ -14,7 +17,9 @@ export function readPhone(phone, now) {
   if (phone.dismissed) return { key: "answered", tone: "good", at: phone.dismissed, done: true };
   if (phone.problem === "no_answer") return { key: "nobody_answered", tone: "bad", at: phone.ringing || phone.received, retry: true, done: true };
   if (phone.ringing) return { key: "ringing", tone: "busy", at: phone.ringing };
+  if (phone.problem === "busy") return { key: "busy", tone: "bad", at: phone.received, retry: true, done: true };
   if (phone.problem) return { key: "could_not_ring", tone: "bad", at: phone.received, retry: true, done: true };
+  if (phone.received && now - phone.received > WAIT_FOR_RING_MS) return { key: "never_rang", tone: "bad", at: phone.received, retry: true };
   if (phone.received) return { key: "received", tone: "waiting", at: phone.received };
   if (lost) return { key: "not_sent", tone: "bad", at: sent, retry: true, done: true };
   if (!phone.confirms) return { key: "old_app", tone: "unsure", at: sent, retry: true, done: true };

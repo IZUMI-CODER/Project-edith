@@ -32,6 +32,8 @@ export function createDesk(api, { cache, lang }) {
     alert: null, // the one on screen
     others: null, // someone else's alert that is still going
     problem: null, // a word key to show, or null
+    recovery: null, // { code, next, replaces }: shown once, only ever in memory
+    justPaired: null, // the phone that has just used its code
     skew: 0,
   });
   const { get, set } = store;
@@ -45,8 +47,8 @@ export function createDesk(api, { cache, lang }) {
     return answer;
   }
 
-  function signedOut(expired) {
-    cache.clear();
+  function signedOut(expired, onPurpose = false) {
+    cache.clear(onPurpose);
     stopListening();
     set({ boot: "signed-out", expired, me: null, family: null, members: [], phones: [], alert: null, others: null, sending: null, armed: null });
   }
@@ -99,14 +101,24 @@ export function createDesk(api, { cache, lang }) {
 
   // ---- live updates ----
 
+  // A quick phone can confirm before the server has finished answering "send", so the news
+  // arrives first and the answer is already old. Whichever was written later counts.
+  const latest = new Map();
+  function newest({ now: at, alert }) {
+    const known = latest.get(alert.id);
+    if (known && known.at >= at) return known.alert;
+    latest.set(alert.id, { at, alert });
+    return alert;
+  }
+
   let hangUp = null;
   let live = false;
-  const closed = new Set(); // alerts this person is done looking at
+  const closed = new Set(cache.readDone()); // alerts this person is done looking at
 
   function startListening() {
     hangUp ??= api.listen((message) => {
-      if (message.type === "alert") { take(message); news(message.alert); }
-      if (message.type === "family") refresh();
+      if (message.type === "alert") { take(message); latest.set(message.alert.id, { at: message.now, alert: message.alert }); news(message.alert); }
+      if (message.type === "family") { if (message.paired) set({ justPaired: message.paired }); refresh(); }
       if (message.type === "signed-out") signedOut(true);
     }, (open) => { live = open; });
   }
@@ -204,7 +216,7 @@ export function createDesk(api, { cache, lang }) {
     };
     while (get().sending === attempt || get().sending?.since === attempt.since) {
       try {
-        const { alert } = take(await api.call("POST", "/alerts", order));
+        const alert = newest(take(await api.call("POST", "/alerts", order)));
         opened = Date.now();
         set({ sending: null, alert, message: "", problem: null, online: true });
         if (order.voice) dropVoice();
@@ -230,7 +242,7 @@ export function createDesk(api, { cache, lang }) {
     try {
       set({ problem: null });
       const answer = take(await api.call("POST", `/alerts/${alert.id}/${path}`, input, 20_000));
-      if (get().alert?.id === answer.alert.id) set({ alert: answer.alert });
+      if (get().alert?.id === answer.alert.id) set({ alert: newest(answer) });
     } catch (e) {
       if (e instanceof Refused && e.status === 401) signedOut(true);
       else set({ problem: e instanceof Refused ? e.reason : whenLost });
@@ -241,7 +253,7 @@ export function createDesk(api, { cache, lang }) {
   const stop = () => (tooSoon() ? undefined : act("stop", {}, "stop_lost"));
   function close() {
     if (tooSoon()) return;
-    if (get().alert) closed.add(get().alert.id);
+    if (get().alert) { closed.add(get().alert.id); cache.writeDone([...closed]); }
     set({ alert: null, problem: null });
   }
   const watch = (alert) => set({ alert, others: null });
@@ -323,12 +335,14 @@ export function createDesk(api, { cache, lang }) {
   };
 
   return {
-    ...store, api, now, start, refresh, enter, signedOut,
+    ...store, api, now, start, refresh, enter, signedOut, leave: () => signedOut(false, true),
     paired, recipients, choose, toggle,
     arm, disarm, fire, send, giveUp, retry, stop, close, watch,
     record, stopRecording, dropVoice,
     setMessage: (message) => set({ message: message.slice(0, MAX_MESSAGE), problem: null }),
     setPrefs, setLook,
+    showRecovery: (code, next, replaces = false) => set({ recovery: code && { code, next, replaces } }),
+    clearPaired: () => set({ justPaired: null }),
   };
 }
 

@@ -4,12 +4,20 @@ compatibility_date = "2025-09-01"
 workers_dev = true
 preview_urls = false
 
+# Refreshes the offline copy's file list before every deploy and dev start.
+[build]
+command = "node scripts/stamp.mjs"
+
 [assets]
 directory = "./public"
 binding = "ASSETS"
 
+# Errors only. Logging every request would keep addresses and phone ids for no reason.
 [observability]
 enabled = true
+
+[observability.logs]
+invocation_logs = false
 
 # Set these with `npx wrangler secret put NAME` (secrets survive redeploys). See ../README.md.
 #   CODE_SECRET          long random string. Never change it: every phone and sign-in depends on it

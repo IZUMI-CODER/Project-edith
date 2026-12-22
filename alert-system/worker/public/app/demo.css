@@ -1,0 +1,4 @@
+.demo-bar { background: #fff; color: #111; padding: .5rem .8rem; font: 400 14px/1.4 system-ui, sans-serif; border-bottom: 1px solid #111; }
+.demo-bar div { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+.demo-bar button { min-height: 36px; text-decoration: underline; }
+.demo-bar button[aria-pressed="true"] { font-weight: 700; text-decoration-thickness: 3px; }

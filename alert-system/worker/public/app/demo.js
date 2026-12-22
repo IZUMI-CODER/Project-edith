@@ -2,8 +2,8 @@
 import { ACCENTS, FACES, SIZES } from "./core/prefs.js";
 import { createDesk } from "./core/desk.js";
 import { demoApi } from "./core/demo.js";
-import { Face, LAYOUTS } from "./core/face.js";
-import { firstLanguage, speak } from "./core/words.js";
+import { App } from "./core/app.js";
+import { firstLanguage } from "./core/words.js";
 import { html, render, useStore } from "./core/ui.js";
 
 const ask = new URLSearchParams(location.search);
@@ -19,28 +19,25 @@ const LABELS = {
   ar: { household: "البيت", panel: "اللوحة", plain: "الواضح", night: "الليل", note: "صفحة للتجربة. لا شيء هنا يرنّ على هاتف حقيقي." },
 };
 
-function Demo() {
+function Bar() {
   const s = useStore(desk);
-  const w = speak(s.prefs.lang);
   const l = LABELS[s.prefs.lang];
   const now = s.prefs.looks[s.prefs.face];
-  const Layout = LAYOUTS[s.prefs.face];
-  const pick = (change) => { desk.close(); desk.disarm(); desk.setPrefs(change); };
-  return html`
-    ${!ask.has("bare") && html`<nav class="demo-bar" dir=${w.dir}>
-      <p>${l.note}</p>
-      <div>${FACES.map((f) => html`<button type="button" aria-pressed=${s.prefs.face === f} onClick=${() => pick({ face: f })}>${l[f]}</button>`)}</div>
-      <div>
-        <button type="button" onClick=${() => { const q = new URLSearchParams(location.search); q.set("lang", s.prefs.lang === "ar" ? "en" : "ar"); q.set("face", s.prefs.face); location.search = q; }}>${s.prefs.lang === "ar" ? "English" : "العربية"}</button>
-        <button type="button" onClick=${() => desk.setLook({ accent: next(ACCENTS[s.prefs.face], now.accent) })}>${s.prefs.lang === "ar" ? "اللون" : "Color"}</button>
-        <button type="button" onClick=${() => desk.setLook({ text: next(SIZES, now.text), buttons: next(SIZES, now.buttons) })}>${s.prefs.lang === "ar" ? "الحجم" : "Size"}</button>
-        <button type="button" onClick=${() => desk.setLook({ hand: now.hand === "left" ? "right" : "left" })}>${s.prefs.lang === "ar" ? "اليد" : "Hand"}</button>
-      </div>
-    </nav>`}
-    <${Face} prefs=${s.prefs} w=${w}>${s.boot === "ready" && html`<${Layout} key=${s.prefs.face} s=${s} w=${w} desk=${desk} />`}<//>`;
+  const say = (en, ar) => (s.prefs.lang === "ar" ? ar : en);
+  const pick = (face) => { desk.close(); desk.disarm(); desk.setPrefs({ face }); location.hash = "#/"; };
+  return html`<nav class="demo-bar" dir=${s.prefs.lang === "ar" ? "rtl" : "ltr"}>
+    <p>${l.note}</p>
+    <div>${FACES.map((f) => html`<button type="button" aria-pressed=${s.prefs.face === f} onClick=${() => pick(f)}>${l[f]}</button>`)}</div>
+    <div>
+      <button type="button" onClick=${() => { const q = new URLSearchParams(location.search); q.set("lang", say("ar", "en")); q.set("face", s.prefs.face); location.search = q; }}>${say("العربية", "English")}</button>
+      <button type="button" onClick=${() => desk.setLook({ accent: next(ACCENTS[s.prefs.face], now.accent) })}>${say("Color", "اللون")}</button>
+      <button type="button" onClick=${() => desk.setLook({ text: next(SIZES, now.text), buttons: next(SIZES, now.buttons) })}>${say("Size", "الحجم")}</button>
+      <button type="button" onClick=${() => desk.setLook({ hand: now.hand === "left" ? "right" : "left" })}>${say("Hand", "اليد")}</button>
+    </div>
+  </nav>`;
 }
 
 const next = (all, now) => all[(all.indexOf(now) + 1) % all.length];
 
 desk.start();
-render(html`<${Demo} />`, document.getElementById("app"));
+render(html`${!ask.has("bare") && html`<${Bar} />`}<${App} desk=${desk} />`, document.getElementById("app"));
