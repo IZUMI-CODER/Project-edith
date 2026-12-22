@@ -145,6 +145,7 @@ class AlarmService : Service() {
         if (busy) {
             // Never let "come here" or a test talk over an emergency.
             Notifications.showMissed(this, alert)
+            Reports.add(this, alert, Reports.PROBLEM, problem = "busy")
             return
         }
         openAlertScreen(alert)
@@ -152,7 +153,7 @@ class AlarmService : Service() {
         current = alert
         answered = false
         voiceDue = false
-        startSound(alert.kind)
+        startSound(alert)
         startVibrating(alert.kind)
         handler.postDelayed(confirmRinging(alert, 5), CHECK_SOUND_MS)
         handler.postDelayed(outOfTime, alert.kind.ringMs)
@@ -201,7 +202,17 @@ class AlarmService : Service() {
             .apply { acquire(Kind.EMERGENCY.ringMs + 60_000) }
     }
 
-    private fun startSound(kind: Kind) {
+    private fun startSound(alert: Alert) {
+        val sound = Sounds.forKind(this, alert.kind)
+        if (Sounds.isReady(sound)) return playOwnSound(alert.kind)
+        // Android has only just woken the app. The buzzing and the screen don't wait for this.
+        thread(name = "edith-sound") {
+            runCatching { Sounds.samples(sound) }
+            handler.post { if (current === alert && !answered && player == null) playOwnSound(alert.kind) }
+        }
+    }
+
+    private fun playOwnSound(kind: Kind) {
         try {
             track = Sounds.create(attrs, Sounds.forKind(this, kind), Sounds.volumeFor(this, kind)).also { it.play() }
         } catch (e: Exception) {

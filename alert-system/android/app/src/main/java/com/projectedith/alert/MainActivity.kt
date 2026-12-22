@@ -249,7 +249,7 @@ class MainActivity : Activity() {
             })
         }
         group.setOnCheckedChangeListener { _, checked ->
-            Sounds.CHOICES.getOrNull(checked - 1000)?.let { Prefs.setSound(this, it.first) }
+            Sounds.CHOICES.getOrNull(checked - 1000)?.let { Prefs.setSound(this, it.first); Sounds.prepare(this) }
         }
         slider(R.id.callVolume, Prefs.volume(this)) { Prefs.setVolume(this, it) }
         slider(R.id.emergencyVolume, Prefs.emergencyVolume(this)) { Prefs.setEmergencyVolume(this, it) }

@@ -4,6 +4,8 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.concurrent.thread
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.min
@@ -29,13 +31,31 @@ object Sounds {
     /** Slider 5..100 % -> gain on a -40..0 dB curve, so each step sounds even. */
     fun gain(percent: Int): Float = 10.0.pow(-40.0 * (1 - percent.coerceIn(5, 100) / 100.0) / 20).toFloat()
 
-    fun create(attrs: AudioAttributes, sound: String, gain: Float): AudioTrack {
-        val samples = when (sound) {
+    private val made = ConcurrentHashMap<String, ShortArray>()
+
+    fun isReady(sound: String): Boolean = made.containsKey(sound)
+
+    /** Working a sound out takes a slow phone long enough to matter, so never on the main thread. */
+    fun samples(sound: String): ShortArray = made.getOrPut(sound) {
+        when (sound) {
             "beeps" -> beeps()
             "siren" -> siren()
             "test" -> testTone()
             else -> chime()
         }
+    }
+
+    /** Has every sound this phone might need waiting in memory (under 1 MB) before it's needed. */
+    fun prepare(ctx: Context) {
+        val app = ctx.applicationContext
+        thread(name = "edith-sounds", priority = Thread.MIN_PRIORITY) { Kind.entries.forEach { samples(forKind(app, it)) } }
+    }
+
+    /** For tests: as if Android had only just started the app. */
+    internal fun forget() = made.clear()
+
+    fun create(attrs: AudioAttributes, sound: String, gain: Float): AudioTrack {
+        val samples = samples(sound)
         val track = AudioTrack.Builder()
             .setAudioAttributes(attrs)
             .setAudioFormat(

@@ -15,7 +15,8 @@ object AlertHandler {
     }
 
     private fun ring(ctx: Context, alert: Alert, via: String) {
-        val seconds = (System.currentTimeMillis() - alert.sentAt) / 1000
+        // The phone's clock and the server's can disagree by a little.
+        val seconds = maxOf(0, (System.currentTimeMillis() - alert.sentAt) / 1000)
         if (alert.id.isEmpty() || !Prefs.isNew(ctx, alert.id, alert.attempt)) {
             return Prefs.logMore(ctx, "also via $via")
         }

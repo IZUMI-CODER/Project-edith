@@ -97,6 +97,7 @@ class ListenerService : Service() {
     override fun onCreate() {
         super.onCreate()
         running = this
+        Sounds.prepare(this)
         val cm = getSystemService(ConnectivityManager::class.java)
         networkCallback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {

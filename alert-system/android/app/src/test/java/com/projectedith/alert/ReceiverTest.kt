@@ -44,6 +44,7 @@ class ReceiverTest {
 
     @Before
     fun setUp() {
+        listOf("chime", "beeps", "siren", "test").forEach { Sounds.samples(it) }
         site.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 if (siteDown) return MockResponse().setResponseCode(503)
@@ -84,6 +85,12 @@ class ReceiverTest {
     }
 
     private fun pass(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+
+    private fun waitFor(check: () -> Boolean) {
+        val end = System.currentTimeMillis() + 5000
+        while (!check() && System.currentTimeMillis() < end) Thread.sleep(20)
+        Thread.sleep(50)
+    }
 
     private fun states(id: String = "a1"): List<String> {
         val end = System.currentTimeMillis() + 3000
@@ -148,6 +155,18 @@ class ReceiverTest {
         arrive(message("call", "small2"))
         arrive(message("emergency", "big2"))
         assertEquals("an emergency takes over at once", "big2", AlarmService.current?.id)
+    }
+
+    /** Woken from nothing by Google: the alarm is up at once and the sound follows when it's made. */
+    @Test
+    fun theAlarmDoesntWaitForItsSound() {
+        Sounds.forget()
+        arrive(message("call"))
+        assertEquals("a1", AlarmService.current?.id)
+        waitFor { Sounds.isReady("chime") }
+        assertTrue("made in the background", Sounds.isReady("chime"))
+        pass(8000)
+        assertTrue("${states()}", states().contains("problem")) // tried, and was honest about the missing speaker
     }
 
     @Test
