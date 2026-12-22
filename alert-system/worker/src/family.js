@@ -77,6 +77,14 @@ function cleanName(value, max = LIMITS.name) {
   return name && [...name].length <= max ? name : null;
 }
 
+// What's wrong with a new family's form, if anything. Asked before the attempt is counted,
+// so nobody runs out of tries by typing a short password.
+export function formProblem({ family, name, password }) {
+  if (!cleanName(family)) return "family_name_needed";
+  if (!cleanName(name)) return "name_needed";
+  return passwordProblem(password);
+}
+
 function passwordProblem(password) {
   if (typeof password !== "string" || [...password].length < 8) return "password_short";
   if (password.length > 200) return "password_long";
@@ -673,7 +681,8 @@ export class Family extends DurableObject {
     });
     await this.#transmit(alert, phones, rows);
     this.#keep(() => this.#forgetOld());
-    return yes({ now: this.now(), alert: this.#alertView(alert, this.#deliveries(alert.id, rows)) });
+    // Read back, not remembered: a quick phone may have answered while Google was still busy.
+    return this.#oneAlert(alert);
   }
 
   #keep(write) {

@@ -106,6 +106,8 @@ test("weak passwords are turned down with a reason", async () => {
 
 test("one connection can't create families endlessly", async () => {
   const browser = w.browser();
+  // Getting the form wrong isn't an attempt.
+  for (let i = 0; i < 8; i++) assert.equal((await browser.post("/families", { family: "F", name: "N", password: "short" })).error, "password_short");
   for (let i = 0; i < 5; i++) assert.equal((await browser.post("/families", { family: "F", name: "N", password: PASSWORD })).status, 200);
   assert.equal((await browser.post("/families", { family: "F", name: "N", password: PASSWORD })).status, 429);
 });

@@ -1,5 +1,5 @@
 import { isAlertId, isTopic } from "./hub.js";
-import { LIMITS, pairingCode } from "./family.js";
+import { LIMITS, formProblem, pairingCode } from "./family.js";
 import { hex, hmac, homeFamilyCode, newFamilyCode, readFamilyCode, sha256Hex, splitToken } from "./secrets.js";
 
 export { AlertHub } from "./hub.js";
@@ -105,6 +105,8 @@ function deviceLabel(request) {
 const PUBLIC = {
   async "POST /families"(request, env) {
     const body = await readJson(request);
+    const wrong = formProblem(body);
+    if (wrong) throw new HttpError(400, wrong);
     await limit(request, env, "new-family", 5, 24 * 60);
     const code = await newFamilyCode(secret(env));
     return answer(await familyOf(env, code).create({
@@ -313,6 +315,8 @@ async function original(request, env, path) {
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
+    // Links in messages and QR codes open the same page; it reads the rest of the address.
+    if (pathname === "/join" || pathname === "/pair") return env.ASSETS.fetch(new Request(new URL("/", request.url), request));
     if (!pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
     try {
       if (!pathname.startsWith("/api/v1/")) return await original(request, env, pathname);

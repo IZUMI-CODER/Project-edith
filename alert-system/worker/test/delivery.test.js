@@ -183,6 +183,20 @@ test("history remembers who sent what, newest first", async () => {
   assert.equal((await browser.get("/alerts")).alerts.length, 0);
 });
 
+test("a phone that confirms before Google has answered still shows as ringing", async () => {
+  const { browser } = await w.family();
+  const phone = await w.pairedPhone(browser, "Kitchen");
+  w.slowGoogle = 800;
+  try {
+    const sending = browser.post("/alerts", { kind: "emergency" });
+    const { id } = await phone.next("alert");
+    phone.report(id, "received");
+    phone.report(id, "ringing");
+    const { alert } = await sending;
+    assert.ok(alert.phones[0].ringing, "the answer to 'send' already knows");
+  } finally { w.slowGoogle = 0; }
+});
+
 test("asking again after a lost reply doesn't ring twice", async () => {
   const { browser } = await w.family();
   const phone = await w.pairedPhone(browser, "Kitchen");
