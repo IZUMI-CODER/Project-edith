@@ -1,5 +1,8 @@
 # Edith Alert: audit and plan
 
+> Written before the work started. "Today" here means the first version, which is still what's online
+> until the new one is deployed. The [README](../README.md) describes the new one.
+
 Audited at `dc08ad8`. The live site serves the same page as that commit.
 
 ## How it works today

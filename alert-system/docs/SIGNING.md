@@ -7,6 +7,8 @@ It can't be recovered from an installed app. So each phone needs **one** reinsta
 
 ## Once: make the permanent key (5 minutes, on your PC)
 
+You need Node.js and Git for Windows, which you already used to put the site online.
+
 ```powershell
 cd C:\Users\Admin\Project-edith
 git pull
@@ -40,9 +42,9 @@ Ordinary pushes never reach a phone. They only test and compile.
 Do this **after** the new site is live and the first `receiver-v` release exists. Until then the old app keeps ringing,
 so there's no hurry and phones can be done on different days.
 
-1. On the site: **Settings → Phones →** the person's name **→ New code**. Leave that screen open.
+1. On the site: **Menu → Phones →** the person's name **→ New code**. Leave that screen open.
 2. On the phone: hold the Edith Alert icon and tap **Uninstall**. From here until step 5 this phone can't ring.
 3. Scan the QR code on the site with the phone's camera and tap **Download the app**. Install it.
 4. Go back to the page and tap **Connect this phone**, or type the 8-letter code into the app.
-5. In the app, work down the list until everything has a tick.
-6. On the site, press **Test** next to that phone. It should ring and show **Ringing**.
+5. In the app, press **Turn on** next to each switch until none are left.
+6. On the site, open that phone and press **Send a test**. It should ring and show **Ringing**.
