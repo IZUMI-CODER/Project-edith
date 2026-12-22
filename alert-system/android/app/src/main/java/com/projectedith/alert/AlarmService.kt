@@ -369,6 +369,7 @@ class AlarmService : Service() {
                     return@thread
                 } catch (e: Exception) {
                     Log.w(TAG, "voice download ${attempt + 1}", e)
+                    file.delete()
                     if (attempt == 11) {
                         Prefs.logMore(this, "voice message didn't download (${e.message})")
                         handler.post { if (answered) stopSelf() }
