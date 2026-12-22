@@ -4,8 +4,8 @@
 import { Refused } from "./api.js";
 
 const FAMILY = {
-  en: { family: "Al Rashid", me: "Huda", phones: ["Makia", "Dad", "Grandma", "Sami", "Kitchen tablet"] },
-  ar: { family: "الراشد", me: "هدى", phones: ["مكية", "أبي", "جدتي", "سامي", "جهاز المطبخ"] },
+  en: { family: "Al Rashid", me: "Huda", phones: ["Leila", "Dad", "Grandma", "Sami", "Kitchen tablet"] },
+  ar: { family: "الراشد", me: "هدى", phones: ["ليلى", "أبي", "جدتي", "سامي", "جهاز المطبخ"] },
 };
 // What each phone does and after how many seconds.
 const SCRIPT = [
