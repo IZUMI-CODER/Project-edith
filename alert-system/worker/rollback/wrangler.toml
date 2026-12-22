@@ -1,0 +1,43 @@
+# Puts the previous version of the site back: npm run rollback
+# Cloudflare can't undo a storage migration, so its own rollback won't work once the
+# family version has been live. This redeploys the old site on the new storage instead.
+# Phones on the first app are unaffected either way.
+name = "edith-alert"
+main = "index.js"
+compatibility_date = "2025-09-01"
+workers_dev = true
+preview_urls = false
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[observability]
+enabled = true
+
+# Set these with `npx wrangler secret put NAME` (secrets survive redeploys). See ../README.md.
+#   CODE_SECRET          long random string. Never change it: every phone and sign-in depends on it
+#   FCM_SERVICE_ACCOUNT  Firebase service-account JSON, piped in whole
+#   SEND_PASSWORD        the original shared password. Only needed until every sender has
+#                        opened the new site once; new families never use it
+
+# The free plan needs SQLite-backed classes. rollback/wrangler.toml must list the same migrations.
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "AlertHub"
+
+[[durable_objects.bindings]]
+name = "FAMILY"
+class_name = "Family"
+
+[[durable_objects.bindings]]
+name = "LOBBY"
+class_name = "Lobby"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["AlertHub"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Family", "Lobby"]

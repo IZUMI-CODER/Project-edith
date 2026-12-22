@@ -1,37 +1,26 @@
-// Writes .dev.vars for running the sender site on your own computer.
-// Usage: npm run setup-local -- path/to/service-account.json
+// Gets the site ready to run on your own computer: writes .dev.vars, which stays local.
+//
+//   npm run setup-local                              pages, sign-in and direct alerts
+//   npm run setup-local -- path/to/firebase-key.json also Google push, to REAL phones
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const devVars = fileURLToPath(new URL("../.dev.vars", import.meta.url));
+const lines = existsSync(devVars) ? readFileSync(devVars, "utf8").split(/\r?\n/).filter(Boolean) : [];
+// Keep an existing CODE_SECRET: families made on this computer depend on it.
+if (!lines.some((l) => l.startsWith("CODE_SECRET="))) lines.push(`CODE_SECRET=${randomBytes(24).toString("base64url")}`);
+
 const path = process.argv[2];
-if (!path) {
-  console.error("Usage: npm run setup-local -- path/to/service-account.json");
-  process.exit(1);
+if (path) {
+  const account = JSON.parse(readFileSync(path, "utf8"));
+  if (!account.client_email || !account.private_key || !account.project_id) {
+    console.error(`${path} isn't a Firebase service-account key.`);
+    process.exit(1);
+  }
+  const kept = lines.filter((l) => !l.startsWith("FCM_SERVICE_ACCOUNT="));
+  // Single quotes keep the private key's \n escapes intact for JSON.parse.
+  lines.splice(0, lines.length, ...kept, `FCM_SERVICE_ACCOUNT='${JSON.stringify(account)}'`);
 }
-
-const sa = JSON.parse(readFileSync(path, "utf8"));
-if (!sa.client_email || !sa.private_key || !sa.project_id) {
-  console.error(`${path} is not a Firebase service-account key (needs client_email, private_key, project_id).`);
-  process.exit(1);
-}
-const compact = JSON.stringify(sa);
-if (compact.includes("'")) {
-  console.error("Unexpected ' in the service-account file.");
-  process.exit(1);
-}
-
-// Keep an existing CODE_SECRET: changing it changes every phone's code.
-let secret = randomBytes(24).toString("base64url");
-if (existsSync(devVars)) {
-  const m = readFileSync(devVars, "utf8").match(/^CODE_SECRET=(.+)$/m);
-  if (m) secret = m[1].trim();
-}
-
-// Single quotes keep the private key's \n escapes intact for JSON.parse.
-writeFileSync(devVars, `DEV_NO_AUTH=true\nCODE_SECRET=${secret}\nFCM_SERVICE_ACCOUNT='${compact}'\n`, { mode: 0o600 });
-console.log(`Wrote .dev.vars for Firebase project "${sa.project_id}".`);
-console.log(`CODE_SECRET=${secret}`);
-console.log("Use this same CODE_SECRET when you deploy to Cloudflare, or every phone will need a new code.");
-console.log("Next: npm run dev   (then open http://localhost:8787)");
+writeFileSync(devVars, lines.join("\n") + "\n", { mode: 0o600 });
+console.log("Ready. Now run: npm run dev   and open http://localhost:8787");

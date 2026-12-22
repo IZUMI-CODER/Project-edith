@@ -1,7 +1,7 @@
-// Pairing codes. No database: a phone's code is HMAC(CODE_SECRET, name), so only this
-// server can mint a valid one, and the phone listens on a push topic derived from it.
-// The Android app (Codes.kt) implements normalizeCode / isValidCode / topicForCode
-// identically; test/codes.test.js and CodesTest.kt pin the same vector.
+// Typed codes, and the original pairing scheme. In that scheme a phone's code was
+// HMAC(CODE_SECRET, name) and it listened on a push topic derived from the code. No new
+// phone is paired that way, but phones already paired keep ringing, so their topics must
+// come out exactly the same forever; test/codes.test.js pins one.
 
 export const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; // Crockford base32: no I, L, O, U
 const enc = new TextEncoder();
@@ -22,7 +22,7 @@ export function formatCode(code) {
   return normalizeCode(code).match(/.{1,4}/g).join("-");
 }
 
-function base32(bytes, length) {
+export function base32(bytes, length) {
   let out = "";
   let buf = 0;
   let bits = 0;

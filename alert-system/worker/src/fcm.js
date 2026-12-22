@@ -60,20 +60,34 @@ async function getAccessToken(sa, fetchImpl) {
   return cachedToken.token;
 }
 
-export async function sendToTopic(sa, topic, data, fetchImpl = fetch) {
+// target is { token } for one phone, or { topic } for a phone paired the original way.
+async function send(sa, target, data, ttlSeconds, fetchImpl) {
   const token = await getAccessToken(sa, fetchImpl);
   const res = await fetchImpl(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
     method: "POST",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
     body: JSON.stringify({
       message: {
-        topic,
+        ...target,
         data, // data-only, so the app's service runs even when the app is closed
-        android: { priority: "HIGH", ttl: "600s" },
+        android: { priority: "HIGH", ttl: `${ttlSeconds}s` },
       },
     }),
   });
-  if (!res.ok) throw new Error(`FCM send failed (${res.status}): ${(await res.text()).slice(0, 200)}`);
+  if (res.ok) return;
+  const text = (await res.text()).slice(0, 400);
+  const error = new Error(`FCM send failed (${res.status}): ${text.slice(0, 200)}`);
+  // Google no longer knows this phone's push address (app removed or data cleared).
+  error.gone = "token" in target && (res.status === 404 || /UNREGISTERED/.test(text));
+  throw error;
+}
+
+export function sendToTopic(sa, topic, data, fetchImpl = fetch, ttlSeconds = 600) {
+  return send(sa, { topic }, data, ttlSeconds, fetchImpl);
+}
+
+export function sendToToken(sa, token, data, fetchImpl = fetch, ttlSeconds = 600) {
+  return send(sa, { token }, data, ttlSeconds, fetchImpl);
 }
 
 export function _resetTokenCache() {

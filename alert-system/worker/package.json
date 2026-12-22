@@ -3,13 +3,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test test/*.test.js",
+    "test": "node --test --test-concurrency=4 test/*.test.js",
     "setup-local": "node scripts/local-setup.mjs",
     "dev": "wrangler dev",
-    "dev:lan": "wrangler dev --ip 0.0.0.0",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "rollback": "wrangler deploy -c rollback/wrangler.toml"
   },
   "devDependencies": {
-    "wrangler": "^4.0.0"
+    "esbuild": "0.28.2",
+    "miniflare": "4.20260730.0",
+    "wrangler": "^4.0.0",
+    "ws": "8.21.0"
   }
 }
