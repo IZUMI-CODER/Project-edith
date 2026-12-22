@@ -1,0 +1,28 @@
+name: Is the old signing key still in the cache?
+
+# One-off check. Reports yes or no, and the certificate fingerprint, which is public
+# (it's inside every installed app). Never prints or uploads the key.
+on:
+  push:
+    paths: [".github/workflows/check-old-signing-key.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/cache/restore@v4
+        with:
+          path: alert-system/android/ci-signing.keystore
+          key: edith-alert-signing-v2
+      - run: |
+          key=alert-system/android/ci-signing.keystore
+          if [ -f "$key" ]; then
+            fp=$(keytool -list -v -keystore "$key" -storepass edithalert 2>/dev/null | sed -n 's/.*SHA256: //p' | head -1)
+            echo "::notice title=Old signing key::STILL THERE, certificate $fp"
+          else
+            echo "::notice title=Old signing key::GONE"
+          fi
+          rm -f "$key"

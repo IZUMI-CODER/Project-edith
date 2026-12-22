@@ -12,9 +12,9 @@ android {
         applicationId = "com.projectedith.alert"
         minSdk = 26
         targetSdk = 35
-        // CI passes its run number so every published build is newer than the last.
+        // The release workflow passes both, so every published build is newer than the last.
         versionCode = (project.findProperty("edith.versionCode") as String?)?.toInt() ?: 2
-        versionName = "1.1.$versionCode"
+        versionName = (project.findProperty("edith.versionName") as String?) ?: "dev"
         // The sender website, for the direct link (set in gradle.properties).
         buildConfigField("String", "SERVER_URL", "\"${project.findProperty("edith.serverUrl") ?: ""}\"")
         // Where the app looks for updates (version.json published next to the APK).
@@ -25,16 +25,17 @@ android {
         buildConfig = true
     }
 
-    // CI keeps one key in its cache so updates install over the previous APK.
-    // Locally (no ci-signing.keystore) the normal debug key is used.
+    // The permanent key lives in GitHub Secrets and only the release workflow has it.
+    // Without it a release build comes out unsigned, which no phone will install.
+    val signingFile = System.getenv("EDITH_SIGNING_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
     signingConfigs {
-        getByName("debug") {
-            val ciKey = rootProject.file("ci-signing.keystore")
-            if (ciKey.exists()) {
-                storeFile = ciKey
-                storePassword = "edithalert"
+        if (signingFile != null) {
+            create("permanent") {
+                storeFile = signingFile
+                storeType = "PKCS12"
+                storePassword = System.getenv("EDITH_SIGNING_PASSWORD")
                 keyAlias = "edith"
-                keyPassword = "edithalert"
+                keyPassword = System.getenv("EDITH_SIGNING_PASSWORD")
             }
         }
     }
@@ -42,6 +43,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (signingFile != null) signingConfig = signingConfigs.getByName("permanent")
         }
     }
     compileOptions {
