@@ -83,6 +83,36 @@ test("only the chosen phones ring", async () => {
   assert.ok(!w.sends.some((s) => s.token === a.push));
 });
 
+test("an alert that went into a dead line arrives when the phone reconnects", async () => {
+  const { browser } = await w.family();
+  const phone = await w.pairedPhone(browser, "Kitchen");
+  phone.ws.removeAllListeners("message"); // lost its network: the server can't tell yet
+  const { alert } = await browser.post("/alerts", { kind: "emergency", message: "Come up" });
+  assert.equal(alert.phones[0].received, null);
+  await phone.connect();
+  const late = await phone.next("alert");
+  assert.deepEqual([late.id, late.kind, late.message, late.attempt], [alert.id, "emergency", "Come up", "1"]);
+  assert.ok(Math.abs(Number(late.sent_at) - alert.at) < 1000, "it says when it was really sent");
+
+  phone.report(alert.id, "received");
+  await until(async () => (await browser.get(`/alerts/${alert.id}`)).alert.phones[0].received, "the confirmation");
+  phone.got.length = 0;
+  await phone.connect();
+  await new Promise((r) => { setTimeout(r, 300); });
+  assert.ok(!phone.got.some((m) => m.type === "alert"), "once it has it, it isn't sent again");
+});
+
+test("a phone that missed the stop hears it when it reconnects, not the alarm", async () => {
+  const { browser } = await w.family();
+  const phone = await w.pairedPhone(browser, "Kitchen");
+  phone.ws.removeAllListeners("message");
+  const { alert } = await browser.post("/alerts", { kind: "emergency" });
+  await browser.post(`/alerts/${alert.id}/stop`);
+  await phone.connect();
+  assert.equal((await phone.next("stop")).id, alert.id);
+  assert.ok(!phone.got.some((m) => m.type === "alert"));
+});
+
 test("a reconnecting phone doesn't ring for its dead lines, and still gets one copy per line", async () => {
   const { browser } = await w.family();
   const phone = await w.pairedPhone(browser, "Kitchen");

@@ -233,6 +233,7 @@ export class Family extends DurableObject {
         key, by, this.now() + minutes * MINUTE, by,
       );
     }
+    this.ctx.waitUntil(this.#wakeToClean());
   }
 
   async #isKnown(known) {
@@ -337,7 +338,7 @@ export class Family extends DurableObject {
       case "me": return this.#me(who);
       case "setPrefs": return this.#setPrefs(who, given);
       case "setPassword": return this.#changePassword(who, given);
-      case "signOut": return this.#signOut(who, who.session);
+      case "signOut": return { ...(await this.#signOut(who, who.session)), session: "" };
       case "signOutDevice": return this.#signOut(who, given.id);
       case "newLink": return this.#newLink(who, given);
       case "claimOwner": return this.#claimOwner(who, given);
@@ -583,7 +584,20 @@ export class Family extends DurableObject {
     const phone = await this.#phone(id, secret);
     if (!phone) return no(410, "removed");
     this.sql.exec("UPDATE phones SET seen = ? WHERE id = ?", this.now(), id);
-    return yes();
+    return yes({ missed: this.#missed(phone) });
+  }
+
+  // What was sent while this phone's line was down. A line can be dead for a while before
+  // anyone notices, so "sent" proves nothing; only the phone's own word does. It ignores
+  // anything it already has.
+  #missed(phone) {
+    const now = this.now();
+    return this.#rows(
+      `SELECT a.*, d.attempt AS attempt, d.sent AS sent FROM alerts a JOIN deliveries d ON d.alert = a.id AND d.phone = ?
+       WHERE a.at > ? AND d.dismissed IS NULL AND (d.received IS NULL OR a.stopped IS NOT NULL) ORDER BY a.at`, phone.id, now - 60 * MINUTE,
+    )
+      .filter((a) => now - (a.stopped || a.sent) < PUSH_SECONDS[a.stopped ? "stop" : a.kind] * 1000)
+      .map((a) => ({ tag: this.#tag(phone), data: { ...this.#payload(a, phone, a.attempt), sent_at: String(a.stopped || a.sent) } }));
   }
 
   async phoneHello({ id, secret }, { push, app, health, model }) {
@@ -681,6 +695,7 @@ export class Family extends DurableObject {
     });
     await this.#transmit(alert, phones, rows);
     this.#keep(() => this.#forgetOld());
+    this.#keep(() => this.#wakeToClean());
     // Read back, not remembered: a quick phone may have answered while Google was still busy.
     return this.#oneAlert(alert);
   }
@@ -925,19 +940,32 @@ export class Family extends DurableObject {
     this.sql.exec(
       "INSERT OR REPLACE INTO voices VALUES (?, ?, ?, ?)", id, mime, data, this.now() + LIMITS.voiceMinutes * MINUTE,
     );
-    await this.#wakeForVoices();
+    await this.#wakeToClean();
     return Response.json(yes());
   }
 
-  async #wakeForVoices() {
-    const next = this.#row("SELECT MIN(expires) AS at FROM voices").at;
-    if (next) await this.ctx.storage.setAlarm(Math.max(Date.now() + 1000, Date.now() + (next - this.now())));
+  // Whatever has an end date is deleted on time, even if nobody opens the site again.
+  async #wakeToClean() {
+    const next = Math.min(...[
+      this.#row("SELECT MIN(expires) AS at FROM voices").at,
+      this.#row("SELECT MIN(expires) AS at FROM links").at,
+      this.#row("SELECT MIN(resets) AS at FROM tries").at,
+      this.#row("SELECT MIN(at) + ? AS at FROM alerts", LIMITS.historyDays * DAY).at,
+    ].filter(Boolean));
+    if (next === Infinity) return;
+    const at = Date.now() + Math.max(1000, next - this.now());
+    const planned = await this.ctx.storage.getAlarm();
+    if (planned === null || planned > at) await this.ctx.storage.setAlarm(at);
   }
 
   async alarm() {
     if (!this.exists) return;
-    this.sql.exec("DELETE FROM voices WHERE expires <= ?", this.now());
-    await this.#wakeForVoices();
+    const now = this.now();
+    this.sql.exec("DELETE FROM voices WHERE expires <= ?", now);
+    this.sql.exec("DELETE FROM links WHERE expires <= ?", now);
+    this.sql.exec("DELETE FROM tries WHERE resets <= ?", now);
+    this.#forgetOld();
+    await this.#wakeToClean();
   }
 
   // Only a phone this alert was sent to, that is still in the family, can fetch it.

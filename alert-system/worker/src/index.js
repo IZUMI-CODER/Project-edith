@@ -32,6 +32,7 @@ function answer(result, cookies = []) {
   const response = json(body, ok ? 200 : status);
   for (const [name, value] of [[SESSION, session], [KNOWN, known], ...cookies]) {
     if (value) response.headers.append("set-cookie", `${name}=${value}; ${COOKIE}`);
+    if (value === "") response.headers.append("set-cookie", `${name}=; ${COOKIE}; Max-Age=0`); // the last Max-Age counts
   }
   return response;
 }
@@ -253,7 +254,9 @@ async function phones(request, env, path) {
     if (request.headers.get("upgrade") !== "websocket") throw new HttpError(426, "bad_request");
     const allowed = await family.phoneAllowed(key);
     if (!allowed.ok) return answer(allowed);
-    return hub(env).fetch(new Request(`https://hub/phone?family=${key.family}&phone=${key.id}`, request));
+    const line = await hub(env).fetch(new Request(`https://hub/phone?family=${key.family}&phone=${key.id}`, request));
+    if (allowed.missed.length) await hub(env).deliver(allowed.missed).catch((e) => console.error("missed alerts", e.message));
+    return line;
   }
   if (request.method === "GET" && path.startsWith("/phone/voice/")) {
     const id = path.slice("/phone/voice/".length);
