@@ -18,8 +18,9 @@ function oldPage(w, password = OLD_PASSWORD, sender = "Mohammed") {
   };
 }
 
-async function oldSenderMovesIn(w, phones = ["makia"], sender = "Mohammed") {
+async function oldSenderMovesIn(w, names = ["makia"], sender = "Mohammed") {
   const browser = w.browser();
+  const phones = names.map((name, i) => ({ name, on: i === 0 })); // exactly what the first site saved in the browser
   const moved = await browser.post("/old-sign-in", { password: OLD_PASSWORD, sender, phones });
   assert.equal(moved.status, 200);
   return browser;

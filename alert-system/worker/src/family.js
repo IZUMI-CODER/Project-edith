@@ -1071,7 +1071,9 @@ export class Family extends DurableObject {
 
   // oldPassword() has already said yes.
   async oldSenderJoins({ sender, phones, device }) {
-    for (const name of (Array.isArray(phones) ? phones : []).slice(0, LIMITS.phones)) await this.#oldPhone(name);
+    // The first site kept its list in the browser as [{ name, on }].
+    const names = (Array.isArray(phones) ? phones : []).map((p) => (typeof p === "string" ? p : p?.name)).filter((n) => typeof n === "string");
+    for (const name of names.slice(0, LIMITS.phones)) await this.#oldPhone(name);
     const name = cleanName(sender) || "Sender";
     const member = this.#row("SELECT id FROM members WHERE name_key = ?", normalizeName(name));
     const id = member ? member.id : this.#addMember(name);
