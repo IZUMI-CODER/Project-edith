@@ -1,0 +1,34 @@
+name: Worker tests
+
+on:
+  push:
+    paths:
+      - "alert-system/worker/**"
+      - ".github/workflows/worker-tests.yml"
+  pull_request:
+    paths:
+      - "alert-system/worker/**"
+      - ".github/workflows/worker-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: alert-system/worker
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: alert-system/worker/package-lock.json
+
+      - run: npm ci
+
+      - run: npm test
