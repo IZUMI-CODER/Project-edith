@@ -24,7 +24,7 @@ export function demoApi(lang, { prefs = {}, latency = 180, empty = false } = {})
     line: i === 2 ? "open" : i === 4 ? "off" : "live", seen: start - (i === 4 ? 26 * 3600_000 : 60_000), codeExpires: null,
     health: i === 2 ? null : { notifications: true, battery: i !== 3, fullscreen: true, dnd: true, updates: true, model: "ZTE Blade" },
   }));
-  let me = { id: "M1", name: names.me, owner: true, hasPassword: true, prefs, devices: [{ id: "D1", label: "Safari, iPhone", seen: start, current: true }] };
+  let me = { id: "M1", name: names.me, hasPassword: true, prefs, devices: [{ id: "D1", label: "Safari, iPhone", seen: start, current: true }] };
   const alerts = [];
   let tell = () => {};
   const view = (a) => structuredClone(a);
@@ -44,7 +44,7 @@ export function demoApi(lang, { prefs = {}, latency = 180, empty = false } = {})
   }
 
   const routes = {
-    "GET /me": () => ({ now: Date.now(), me, family: { name: names.family, code: "K7QM4-X2P9R", lang, needsOwner: false, oldPassword: null, hasRecovery: true }, members: [{ id: "M1", name: names.me, owner: true }, { id: "M2", name: lang === "ar" ? "محمد" : "Mohammed", owner: false }], phones: structuredClone(phones), alerts: [] }),
+    "GET /me": () => ({ now: Date.now(), me, family: { name: names.family, code: "K7QM4-X2P9R", lang, oldPassword: null, hasRecovery: true }, members: [{ id: "M1", name: names.me }, { id: "M2", name: lang === "ar" ? "محمد" : "Mohammed" }], phones: structuredClone(phones), alerts: [] }),
     "PUT /me/prefs": (input) => { me = { ...me, prefs: input.prefs }; return {}; },
     "POST /alerts": (input) => {
       const alert = {

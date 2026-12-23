@@ -176,7 +176,6 @@ const MEMBER = [
   ["DELETE", /^\/me\/session$/, "signOut"],
   ["DELETE", /^\/devices\/(?<id>\w+)$/, "signOutDevice"],
   ["POST", /^\/links$/, "newLink"],
-  ["POST", /^\/owner$/, "claimOwner"],
   ["POST", /^\/alerts$/, "send"],
   ["GET", /^\/alerts$/, "history"],
   ["DELETE", /^\/alerts$/, "clearHistory"],

@@ -63,7 +63,7 @@ test("a sender's first visit swaps the shared password for a sign-in and keeps t
   const browser = await oldSenderMovesIn(w, ["leila", "Dad"]);
   const seen = await browser.get("/me");
   assert.deepEqual(seen.phones.map((p) => [p.name, p.old, p.paired]), [["leila", true, true], ["Dad", true, true]]);
-  assert.deepEqual([seen.me.name, seen.me.owner, seen.family.needsOwner], ["Omar", false, true]);
+  assert.deepEqual([seen.me.name, seen.phones.length], ["Omar", 2]);
 
   const { alert } = await browser.post("/alerts", { kind: "call", message: "Fire" });
   assert.equal((await phone.next("alert")).message, "Fire");
@@ -93,17 +93,14 @@ test("an old phone ignores repeats of an id, so a retry gets a new one, the same
   assert.equal((await phone.voice(again.id)).status, 200, "and the recording still opens");
 });
 
-test("one person takes charge, once; until then nobody can manage phones", async (t) => {
+test("everyone who moves in shares one list and can manage it straight away", async (t) => {
   const w = await newWorld();
   t.after(() => w.close());
   const first = await oldSenderMovesIn(w, ["leila"], "Omar");
   const second = await oldSenderMovesIn(w, ["Dad"], "Huda");
-  assert.equal((await first.post("/phones", { name: "New" })).status, 403);
-  const claimed = await first.post("/owner", { password: "sunny day 42" });
-  assert.match(claimed.recovery, /^(\w{5}-){3}\w{5}$/);
-  assert.equal((await second.post("/owner", { password: "sunny day 42" })).error, "has_owner");
   assert.deepEqual((await second.get("/me")).phones.map((p) => p.name), ["leila", "Dad"], "both senders' phones, in one shared list");
   assert.equal((await first.post("/phones", { name: "New" })).status, 200);
+  assert.equal((await second.post("/phones", { name: "Newer" })).status, 200);
 
   await first.del("/family/old-password");
   assert.equal((await w.browser().post("/old-sign-in", { password: OLD_PASSWORD, sender: "Eve", phones: [] })).status, 401);
@@ -118,7 +115,6 @@ test("removing one of today's phones stops it everywhere, and it can't come back
   const phone = w.oldPhone(topic);
   await phone.connect();
   const browser = await oldSenderMovesIn(w, ["leila", "Dad"]);
-  await browser.post("/owner", { password: "sunny day 42" });
   const { phones } = await browser.get("/me");
   await browser.del(`/phones/${phones[0].id}`);
   await until(() => phone.cutOff(), "its line to close");
@@ -139,7 +135,6 @@ test("moving one of today's phones to the new app: rings throughout, and the old
   const before_ = w.oldPhone(topic);
   await before_.connect();
   const browser = await oldSenderMovesIn(w);
-  await browser.post("/owner", { password: "sunny day 42" });
   const { id } = (await browser.get("/me")).phones[0];
   const { code } = await browser.post(`/phones/${id}/code`);
   await browser.post("/alerts", { kind: "test" });

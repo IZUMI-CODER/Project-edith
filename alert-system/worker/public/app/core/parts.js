@@ -108,10 +108,9 @@ export function Voice({ s, w, desk }) {
 
 // What to show when there is nobody to call.
 export function NoPhones({ s, w }) {
-  const owner = s.members.find((m) => m.owner);
   return html`<div class="no-phones">
     <p>${w.t("no_phones")}</p>
-    ${s.me?.owner || !owner ? html`<a class="go" href="#/phones">${w.t("add_first")}</a>` : html`<p>${w.t("ask_owner", { name: owner.name })}</p>`}
+    <a class="go" href="#/phones">${w.t("add_first")}</a>
   </div>`;
 }
 

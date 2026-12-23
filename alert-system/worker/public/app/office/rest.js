@@ -10,40 +10,23 @@ export function Menu({ s, w }) {
     ["history", w.t("history")], ["you", w.t("account")], ["family", w.t("family")],
   ];
   return html`<${Page} w=${w} title=${w.t("menu")} back="#/">
-    ${s.family.needsOwner && html`<p class="heed">${w.t("claim_banner")} <a href="#/claim">${w.t("claim_title")}</a></p>`}
     <ul class="rows menu">${items.map(([to, label, note]) => html`<li><a class="row" href=${`#/${to}`}><strong>${label}</strong>${note && html`<span class="bad">${note}</span>`}</a></li>`)}
       <li><a class="row" href="/privacy"><strong>${w.t("privacy")}</strong></a></li></ul>
     <p class="hint">${w.t("not_911")}</p>
   <//>`;
 }
 
-export function Claim({ w, desk }) {
-  const { busy, error, run } = useAction(w, desk);
-  const [mine, setMine] = useState(false);
-  return html`<${Page} key=${mine} w=${w} title=${w.t("claim_title")} back="#/">
-    <p>${w.t(mine ? "claim_password" : "claim_text")}</p>
-    ${!mine ? html`<div class="stack"><${Button} onClick=${() => setMine(true)}>${w.t("claim")}<//><a class="btn line" href="#/">${w.t("claim_not")}</a></div>`
-    : html`<${Form} onSubmit=${(input) => run(async () => { const { recovery } = await desk.enter("/owner", { password: input.password }); desk.showRecovery(recovery, "#/phones"); })}>
-        <${Field} w=${w} id="password" type="password" label=${w.t("password")} hint=${w.t("password_hint")} autocomplete="new-password" />
-        <${Trouble} text=${error} />
-        <${Button} type="submit" busy=${busy}>${w.t("save")}<//>
-      <//>`}
-  <//>`;
-}
-
 export function People({ s, w, desk, route }) {
   const person = s.members.find((m) => m.id === route[0]);
-  if (person && s.me.owner && person.id !== s.me.id) return html`<${Person} key=${person.id} w=${w} desk=${desk} person=${person} />`;
-  if (route[0] === "new" && s.me.owner) return html`<${Invite} w=${w} desk=${desk} s=${s} />`;
-  const owners = s.members.filter((m) => m.owner).length;
+  if (person && person.id !== s.me.id) return html`<${Person} key=${person.id} w=${w} desk=${desk} person=${person} />`;
+  if (route[0] === "new") return html`<${Invite} w=${w} desk=${desk} s=${s} />`;
   return html`<${Page} w=${w} title=${w.t("people")}>
     <p>${w.t("people_text")}</p>
     <ul class="rows">${s.members.map((m) => {
-      const text = html`<strong dir="auto">${m.name}</strong><span>${[m.owner && w.t("owner"), m.id === s.me.id && w.t("you")].filter(Boolean).join(w.comma)}</span>`;
-      return html`<li>${s.me.owner && m.id !== s.me.id ? html`<a class="row" href=${`#/people/${m.id}`}>${text}</a>` : html`<div class="row">${text}</div>`}</li>`;
+      const text = html`<strong dir="auto">${m.name}</strong><span>${m.id === s.me.id ? w.t("you") : ""}</span>`;
+      return html`<li>${m.id !== s.me.id ? html`<a class="row" href=${`#/people/${m.id}`}>${text}</a>` : html`<div class="row">${text}</div>`}</li>`;
     })}</ul>
-    ${s.me.owner && html`<a class="btn" href="#/people/new">${w.t("invite")}</a>`}
-    ${s.me.owner && owners === 1 && html`<p>${w.t("second_owner")}</p>`}
+    <a class="btn" href="#/people/new">${w.t("invite")}</a>
   <//>`;
 }
 
@@ -55,8 +38,7 @@ function Invite({ s, w, desk }) {
   return html`<${Page} key=${!!made} w=${w} title=${w.t(made ? "link_ready" : "invite")} back="#/people">
     <p>${w.t("invite_text")}</p>
     ${made ? html`<${Link} w=${w} link=${joinLink(made.token)} until=${made.expires} title=${s.family.name} />`
-    : html`<${Form} onSubmit=${(input) => run(async () => setMade(await desk.api.call("POST", "/links", { owner: input.owner === "on" })))}>
-        <label class="tick"><input type="checkbox" name="owner" /><span>${w.t("invite_owner")}</span></label>
+    : html`<${Form} onSubmit=${() => run(async () => setMade(await desk.api.call("POST", "/links")))}>
         <${Trouble} text=${error} />
         <${Button} type="submit" busy=${busy}>${w.t("make_link")}<//>
       <//>`}
@@ -68,7 +50,6 @@ function Person({ w, desk, person }) {
   const [made, setMade] = useState(null);
   const change = (input) => run(async () => { await desk.api.call("PATCH", `/members/${person.id}`, input); await desk.refresh(); });
   return html`<${Page} w=${w} title=${person.name} back="#/people">
-    ${person.owner && html`<p>${w.t("owner")}</p>`}
     <section>${made ? html`<p>${w.t("invite_text")}</p><${Link} w=${w} link=${joinLink(made.token)} until=${made.expires} title="Edith Alert" />`
       : html`<${Button} busy=${busy} onClick=${() => run(async () => setMade(await desk.api.call("POST", "/links", { member: person.id })))}>${w.t("new_link_for", { name: person.name })}<//>`}</section>
     <section><${Form} onSubmit=${(input) => change({ name: input.name })}>
@@ -76,7 +57,6 @@ function Person({ w, desk, person }) {
       <${Button} kind="line" type="submit" busy=${busy}>${w.t("save")}<//>
     <//></section>
     <div class="row-buttons">
-      <${Button} kind="line" busy=${busy} onClick=${() => change({ owner: !person.owner })}>${w.t(person.owner ? "stop_owner" : "make_owner")}<//>
       <${Sure} w=${w} label=${w.t("remove_person", { name: person.name })} text=${w.t("remove_person_sure", { name: person.name })} busy=${busy}
         onYes=${() => run(async () => { await desk.api.call("DELETE", `/members/${person.id}`); location.hash = "#/people"; await desk.refresh(); })} />
     </div>
@@ -116,7 +96,6 @@ export function You({ s, w, desk }) {
 
 export function FamilyPage({ s, w, desk }) {
   const { busy, error, run } = useAction(w, desk);
-  if (!s.me.owner) return html`<${Page} w=${w} title=${s.family.name}><p>${w.t("owners_only")}</p><//>`;
   const save = (input) => run(async () => { await desk.api.call("PATCH", "/family", input); await desk.refresh(); });
   return html`<${Page} w=${w} title=${w.t("family")}>
     <${Form} onSubmit=${(input) => save({ name: input.family })}>
@@ -162,7 +141,7 @@ export function History({ s, w, desk }) {
       <ul>${a.phones.map((p) => html`<li><span dir="auto">${p.name}</span>: ${w.t(readPhone(p, desk.now()).key)}</li>`)}</ul>
     </li>`)}</ul></section>`)}
     ${page?.more && html`<${Button} kind="line" onClick=${() => load(page.alerts.at(-1).at)}>${w.t("older")}<//>`}
-    ${s.me.owner && !!page?.alerts.length && html`<${Sure} w=${w} label=${w.t("clear_history")} text=${w.t("clear_history_sure")} busy=${busy}
+    ${!!page?.alerts.length && html`<${Sure} w=${w} label=${w.t("clear_history")} text=${w.t("clear_history_sure")} busy=${busy}
       onYes=${() => run(async () => { await desk.api.call("DELETE", "/alerts"); await load(); })} />`}
   <//>`;
 }

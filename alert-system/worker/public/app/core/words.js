@@ -22,7 +22,6 @@ const en = {
   mic_missing: "No microphone found. Type a message instead.",
   choose_someone: "Choose at least one person.",
   no_phones: "There are no phones to ring yet.", add_first: "Add a phone",
-  ask_owner: "Ask {name} to add one.",
   sending: "Sending", still_trying: "No internet. Still trying to send.", gave_up: "It didn’t go through. Check your internet and send it again.",
   offline: "No internet. You can’t send until it’s back.",
   other_alert: "{name} sent an alert at {time}", see_it: "See it",
@@ -52,7 +51,7 @@ const en = {
   remove: "Remove", rename: "Rename", copy: "Copy", copied: "Copied", share: "Share", loading: "Opening", reload: "Reload",
   unreachable: "Can’t reach Edith Alert. Check your internet. This page keeps trying by itself.",
   server_trouble: "Something went wrong at our end. Try again in a minute.", bad_request: "That didn’t work. Reload the page and try again.",
-  owners_only: "Only an owner can do that.", not_found: "That isn’t there any more.",
+  not_found: "That isn’t there any more.",
 };
 
 const ar = {
@@ -75,7 +74,6 @@ const ar = {
   mic_missing: "لا يوجد ميكروفون. اكتب رسالة بدلاً من ذلك.",
   choose_someone: "اختر شخصاً واحداً على الأقل.",
   no_phones: "لا توجد هواتف لترنّ بعد.", add_first: "أضف هاتفاً",
-  ask_owner: "اطلب من {name} إضافة هاتف.",
   sending: "جارٍ الإرسال", still_trying: "لا يوجد إنترنت. ما زلنا نحاول الإرسال.", gave_up: "لم يصل التنبيه. تحقق من الإنترنت وأرسله مرة أخرى.",
   offline: "لا يوجد إنترنت. لا يمكنك الإرسال حتى يعود.",
   other_alert: "أرسل {name} تنبيهاً الساعة {time}", see_it: "اعرضه",
@@ -103,7 +101,7 @@ const ar = {
   remove: "إزالة", rename: "إعادة تسمية", copy: "نسخ", copied: "نُسخ", share: "مشاركة", loading: "جارٍ الفتح", reload: "إعادة التحميل",
   unreachable: "تعذّر الوصول إلى Edith Alert. تحقق من الإنترنت. تستمر هذه الصفحة في المحاولة تلقائياً.",
   server_trouble: "حدثت مشكلة لدينا. حاول بعد دقيقة.", bad_request: "لم ينجح ذلك. أعد تحميل الصفحة وحاول مرة أخرى.",
-  owners_only: "هذا متاح للمالك فقط.", not_found: "لم يعد هذا موجوداً.",
+  not_found: "لم يعد هذا موجوداً.",
 };
 
 export const WORDS = { en, ar };

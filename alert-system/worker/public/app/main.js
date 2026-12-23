@@ -20,7 +20,6 @@ async function moveFromFirstVersion() {
   try {
     await desk.enter("/old-sign-in", { password, sender: read("edith.sender") || "", phones });
     try { localStorage.setItem("edith.moved", "1"); } catch { /* it will simply move again */ }
-    if (desk.get().family?.needsOwner) location.hash = "#/claim";
   } catch { /* the sign-in page is already on screen */ }
 }
 

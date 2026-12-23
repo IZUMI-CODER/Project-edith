@@ -75,7 +75,7 @@ test("the recovery code sets a new password once, and other devices stay signed 
   const back = await locked.post("/recover", { family: code, recovery: recovery.toLowerCase(), password: "another good 1" });
   assert.equal(back.status, 200);
   assert.notEqual(back.recovery, recovery);
-  assert.equal((await locked.get("/me")).me.owner, true);
+  assert.equal((await locked.get("/me")).me.name, "Huda");
   assert.equal((await browser.get("/me")).status, 200);
   assert.equal((await guess(w.browser(), code, PASSWORD)).status, 401);
   assert.equal((await guess(w.browser(), code, "another good 1")).status, 200);

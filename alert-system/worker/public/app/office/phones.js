@@ -14,13 +14,13 @@ export function Phones({ s, w, desk, route }) {
   const [id, what] = route;
   if (id === "new") return html`<${Add} w=${w} desk=${desk} />`;
   const phone = s.phones.find((p) => p.id === id);
-  if (phone && what === "code" && s.me.owner) return html`<${Code} key=${id} s=${s} w=${w} desk=${desk} phone=${phone} />`;
+  if (phone && what === "code") return html`<${Code} key=${id} s=${s} w=${w} desk=${desk} phone=${phone} />`;
   if (phone) return html`<${Phone} key=${id} s=${s} w=${w} desk=${desk} phone=${phone} />`;
   return html`<${Page} w=${w} title=${w.t("phones")}>
     ${!s.phones.length && html`<p>${w.t("phones_none")}</p>`}
-    <ul class="rows">${s.phones.map((p) => html`<li><a class="row" href=${p.paired || !s.me.owner ? `#/phones/${p.id}` : `#/phones/${p.id}/code`}>
+    <ul class="rows">${s.phones.map((p) => html`<li><a class="row" href=${p.paired ? `#/phones/${p.id}` : `#/phones/${p.id}/code`}>
       <strong dir="auto">${p.name}</strong><span class=${p.line === "off" ? "bad" : ""}>${restingText(w, p)}</span></a></li>`)}</ul>
-    ${s.me.owner ? html`<a class="btn" href="#/phones/new">${w.t("add_phone")}</a>` : html`<p>${w.t("owners_only")}</p>`}
+    <a class="btn" href="#/phones/new">${w.t("add_phone")}</a>
   <//>`;
 }
 
@@ -72,7 +72,6 @@ function Code({ s, w, desk, phone }) {
 
 function Phone({ s, w, desk, phone }) {
   const { busy, error, run } = useAction(w, desk);
-  const owner = s.me.owner;
   const health = phone.health;
   const missing = health ? NEEDED.filter((k) => health[k] === false) : [];
   // Watch the switches being turned on.
@@ -95,7 +94,7 @@ function Phone({ s, w, desk, phone }) {
       <p>${w.t("check_test_text")}</p>
       <${Button} onClick=${test}>${w.t("check_test")}<//>
     </section>`}
-    ${owner && html`<section>
+    <section>
       <${Form} onSubmit=${(input) => run(async () => { await desk.api.call("PATCH", `/phones/${phone.id}`, { name: input.phone }); await desk.refresh(); })}>
         <${Field} w=${w} id="phone" label=${w.t("rename")} value=${phone.name} maxlength="40" autocomplete="off" />
         <${Button} kind="line" type="submit" busy=${busy}>${w.t("save")}<//>
@@ -105,7 +104,7 @@ function Phone({ s, w, desk, phone }) {
         <${Sure} w=${w} label=${w.t("remove_phone")} text=${w.t("remove_phone_sure", { name: phone.name })} busy=${busy}
           onYes=${() => run(async () => { await desk.api.call("DELETE", `/phones/${phone.id}`); location.hash = "#/phones"; await desk.refresh(); })} />
       </div>
-    </section>`}
+    </section>
     <${Trouble} text=${error} />
   <//>`;
 }

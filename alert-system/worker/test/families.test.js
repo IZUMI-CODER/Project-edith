@@ -56,24 +56,31 @@ test("mixing one family's code with another family's key gets nothing", async ()
   assert.equal((await w.browser().get("/me")).status, 401);
 });
 
-test("only owners manage phones, people and the family", async () => {
-  const { browser: owner } = await w.family();
-  const phone = await w.pairedPhone(owner, "Kitchen");
-  const { token } = await owner.post("/links");
-  const helper = w.browser();
-  assert.equal((await helper.post("/join", { token, name: "Sami" })).status, 200);
-  const me = await helper.get("/me");
-  assert.equal(me.me.owner, false);
-
-  const refused = [
-    ["post", "/phones", { name: "New" }], ["post", `/phones/${phone.id}/code`], ["patch", `/phones/${phone.id}`, { name: "x" }],
-    ["del", `/phones/${phone.id}`], ["patch", `/members/${me.me.id}`, { owner: true }], ["del", `/members/${me.me.id}`],
-    ["post", "/links"], ["patch", "/family", { name: "x" }], ["del", "/family", { name: "Rashid" }],
-    ["post", "/family/recovery"], ["del", "/alerts"], ["del", "/family/old-password"],
+test("everyone in a family is equal: someone invited can manage phones, people and the family", async () => {
+  const { browser: first } = await w.family();
+  const phone = await w.pairedPhone(first, "Kitchen");
+  const sami = w.browser();
+  await sami.post("/join", { token: (await first.post("/links")).token, name: "Sami" });
+  const seen = await sami.get("/me");
+  assert.ok(!JSON.stringify(seen).toLowerCase().includes("owner"), "nobody is marked as in charge");
+  const { id } = (await first.get("/me")).me;
+  const { phone: added } = await sami.post("/phones", { name: "New" });
+  const allowed = [
+    ["post", `/phones/${phone.id}/code`], ["patch", `/phones/${phone.id}`, { name: "Roof" }], ["del", `/phones/${added}`],
+    ["patch", `/members/${id}`, { name: "Huda M" }], ["post", "/links"], ["post", "/links", { member: id }],
+    ["patch", "/family", { name: "Home" }], ["post", "/family/recovery"], ["del", "/alerts"],
   ];
-  for (const [method, path, input] of refused) assert.equal((await helper[method](path, input)).status, 403, `${method} ${path}`);
-  assert.equal((await helper.post("/alerts", { kind: "call" })).status, 200, "but anyone in the family can send");
-  await phone.next("alert");
+  for (const [method, path, input] of allowed) assert.equal((await sami[method](path, input)).status, 200, `${method} ${path}`);
+  assert.equal((await sami.post("/owner", { password: "sunny day 42" })).status, 404, "and nobody can take charge");
+});
+
+test("you can only sign out your own devices", async () => {
+  const { browser: first } = await w.family();
+  const sami = w.browser();
+  await sami.post("/join", { token: (await first.post("/links")).token, name: "Sami" });
+  const theirs = (await first.get("/me")).me.devices[0].id;
+  assert.equal((await sami.del(`/devices/${theirs}`)).status, 404);
+  assert.equal((await first.get("/me")).status, 200);
 });
 
 test("a join link works once, and only until it expires", async () => {
@@ -99,15 +106,10 @@ test("removing someone signs out all their devices at once", async () => {
   await until(() => live.cutOff(), "the open page to be cut off");
 });
 
-test("a family always keeps an owner, and can have two", async () => {
-  const { browser: owner } = await w.family();
-  const { me } = await owner.get("/me");
-  assert.equal((await owner.del(`/members/${me.id}`)).error, "last_owner");
-  assert.equal((await owner.patch(`/members/${me.id}`, { owner: false })).error, "last_owner");
-  const second = w.browser();
-  await second.post("/join", { token: (await owner.post("/links", { owner: true })).token, name: "Sami" });
-  assert.equal((await second.get("/me")).me.owner, true);
-  assert.equal((await owner.patch(`/members/${me.id}`, { owner: false })).status, 200);
+test("the last person can't be removed", async () => {
+  const { browser } = await w.family();
+  const { me } = await browser.get("/me");
+  assert.equal((await browser.del(`/members/${me.id}`)).error, "last_person");
 });
 
 test("settings follow the person to another device", async () => {

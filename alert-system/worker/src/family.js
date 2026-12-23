@@ -160,11 +160,11 @@ export class Family extends DurableObject {
     this.#setFact("created", String(this.now()));
   }
 
-  #addMember(name, owner = false) {
+  #addMember(name) {
     const id = randomCode(8);
     this.sql.exec(
-      "INSERT INTO members (id, name, name_key, owner, created) VALUES (?, ?, ?, ?, ?)",
-      id, name, normalizeName(name), owner ? 1 : 0, this.now(),
+      "INSERT INTO members (id, name, name_key, created) VALUES (?, ?, ?, ?)",
+      id, name, normalizeName(name), this.now(),
     );
     return id;
   }
@@ -184,7 +184,7 @@ export class Family extends DurableObject {
 
   // ---- signing in ----
 
-  // A device stays signed in until it signs out, is signed out by its owner, or isn't
+  // A device stays signed in until it signs out, is signed out by its user, or isn't
   // used for 400 days. Limits on wrong guesses never touch it.
   async #signedIn(memberId, device) {
     const session = { id: randomCode(12), secret: randomSecret() };
@@ -204,7 +204,7 @@ export class Family extends DurableObject {
   async #whoIs(session) {
     if (!this.exists || !session) return null;
     const row = this.#row(
-      `SELECT s.id AS session, s.hash, s.seen, m.id, m.name, m.owner, m.password, m.prefs
+      `SELECT s.id AS session, s.hash, s.seen, m.id, m.name, m.password, m.prefs
        FROM sessions s JOIN members m ON m.id = s.member WHERE s.id = ?`, session.id,
     );
     if (!row || !sameHex(row.hash, await sha256Hex(session.secret))) return null;
@@ -278,10 +278,11 @@ export class Family extends DurableObject {
       sameHex(this.#fact("recovery"), await sha256Hex("edith-recovery-v1:" + normalizeCode(recovery))));
     if (!result) return wrong;
     if (result.ok === false) return result;
-    const owner = this.#row("SELECT id FROM members WHERE owner = 1 ORDER BY created LIMIT 1");
-    if (!owner) return wrong;
-    await this.#setPassword(owner.id, password);
-    return yes({ ...(await this.#signedIn(owner.id, device)), recovery: await this.#newRecovery() });
+    // It lets back in whoever has been here longest.
+    const first = this.#row("SELECT id FROM members ORDER BY created, rowid LIMIT 1");
+    if (!first) return wrong;
+    await this.#setPassword(first.id, password);
+    return yes({ ...(await this.#signedIn(first.id, device)), recovery: await this.#newRecovery() });
   }
 
   // Opening a one-time link: either a new person joining, or someone's other device.
@@ -310,7 +311,7 @@ export class Family extends DurableObject {
       if (this.#row("SELECT id FROM members WHERE name_key = ?", normalizeName(clean))) return no(409, "name_taken");
       if (this.#count("members") >= LIMITS.members) return no(409, "too_many_members");
       this.sql.exec("DELETE FROM links WHERE id = ?", id);
-      memberId = this.#addMember(clean, !!link.owner);
+      memberId = this.#addMember(clean);
     } else {
       this.sql.exec("DELETE FROM links WHERE id = ?", id);
     }
@@ -324,15 +325,10 @@ export class Family extends DurableObject {
 
   // ---- what a signed-in person can do ----
 
-  static ownersOnly = new Set([
-    "clearHistory", "addPhone", "phoneCode", "renamePhone", "removePhone", "changeMember",
-    "removeMember", "renameFamily", "newRecovery", "closeOldPassword", "deleteFamily",
-  ]);
-
+  // Everyone in a family is equal: anyone signed in can do all of these.
   async act(session, action, input) {
     const who = await this.#whoIs(session);
     if (!who) return no(401, "signed_out");
-    if (Family.ownersOnly.has(action) && !who.owner) return no(403, "owners_only");
     const given = input && typeof input === "object" ? input : {};
     switch (action) {
       case "me": return this.#me(who);
@@ -340,8 +336,7 @@ export class Family extends DurableObject {
       case "setPassword": return this.#changePassword(who, given);
       case "signOut": return { ...(await this.#signOut(who, who.session)), session: "" };
       case "signOutDevice": return this.#signOut(who, given.id);
-      case "newLink": return this.#newLink(who, given);
-      case "claimOwner": return this.#claimOwner(who, given);
+      case "newLink": return this.#newLink(given);
       case "send": return this.#send(who, given);
       case "retry": return this.#retry(given);
       case "stop": return this.#stop(who, given);
@@ -375,18 +370,17 @@ export class Family extends DurableObject {
     return yes({
       now,
       me: {
-        id: who.id, name: who.name, owner: !!who.owner, hasPassword: !!who.password,
+        id: who.id, name: who.name, hasPassword: !!who.password,
         prefs: JSON.parse(who.prefs || "{}"),
         devices: this.#rows("SELECT id, label, seen FROM sessions WHERE member = ? ORDER BY seen DESC", who.id)
           .map((d) => ({ ...d, current: d.id === who.session })),
       },
       family: {
         name: this.#fact("name"), code: dashed(this.#fact("code"), 5), lang: this.#fact("lang"),
-        needsOwner: !this.#row("SELECT id FROM members WHERE owner = 1"),
         oldPassword: this.#fact("old_password") || null,
         hasRecovery: !!this.#fact("recovery"),
       },
-      members: this.#rows("SELECT id, name, owner FROM members ORDER BY created").map((m) => ({ ...m, owner: !!m.owner })),
+      members: this.#rows("SELECT id, name FROM members ORDER BY created"),
       phones: phones.map((p) => this.#phoneView(p, lines[this.#tag(p)], now)),
       alerts: this.#rows("SELECT * FROM alerts WHERE at > ? ORDER BY at DESC LIMIT 5", now - 15 * MINUTE)
         .map((a) => this.#alertView(a)),
@@ -426,31 +420,28 @@ export class Family extends DurableObject {
   }
 
   #signOut(who, sessionId) {
-    // Your own devices, or anyone's if you're an owner.
-    const row = this.#row("SELECT member FROM sessions WHERE id = ?", String(sessionId || ""));
-    if (!row) return yes();
-    if (row.member !== who.id && !who.owner) return no(403, "owners_only");
-    this.sql.exec("DELETE FROM sessions WHERE id = ?", sessionId);
+    // Only your own devices.
+    this.sql.exec("DELETE FROM sessions WHERE id = ? AND member = ?", String(sessionId || ""), who.id);
+    if (this.#row("SELECT id FROM sessions WHERE id = ?", String(sessionId || ""))) return no(404, "not_found");
     this.#hangUp((a) => a.session === sessionId);
     return yes();
   }
 
-  async #newLink(who, { member, owner }) {
+  async #newLink({ member }) {
     let target = null;
     if (member) {
       target = this.#row("SELECT id FROM members WHERE id = ?", String(member))?.id;
       if (!target) return no(404, "not_found");
     }
-    if (target !== who.id && !who.owner) return no(403, "owners_only");
     const id = randomCode(12);
     const secret = randomSecret();
     const expires = this.now() + LIMITS.linkMinutes * MINUTE;
     this.sql.exec("DELETE FROM links WHERE expires <= ?", this.now());
-    this.sql.exec("INSERT INTO links VALUES (?, ?, ?, ?, ?)", id, await sha256Hex(secret), target, owner && who.owner ? 1 : 0, expires);
+    this.sql.exec("INSERT INTO links VALUES (?, ?, ?, ?, ?)", id, await sha256Hex(secret), target, 0, expires);
     return yes({ token: `${this.#fact("code")}.${id}.${secret}`, expires });
   }
 
-  #changeMember({ id, name, owner }) {
+  #changeMember({ id, name }) {
     const member = this.#row("SELECT * FROM members WHERE id = ?", String(id || ""));
     if (!member) return no(404, "not_found");
     if (name !== undefined) {
@@ -460,22 +451,14 @@ export class Family extends DurableObject {
       if (taken) return no(409, "name_taken");
       this.sql.exec("UPDATE members SET name = ?, name_key = ? WHERE id = ?", clean, normalizeName(clean), member.id);
     }
-    if (owner !== undefined) {
-      if (!owner && this.#lastOwner(member)) return no(409, "last_owner");
-      this.sql.exec("UPDATE members SET owner = ? WHERE id = ?", owner ? 1 : 0, member.id);
-    }
     this.#tellSenders({ type: "family" });
     return yes();
-  }
-
-  #lastOwner(member) {
-    return member.owner && this.#rows("SELECT id FROM members WHERE owner = 1").length === 1;
   }
 
   #removeMember({ id }) {
     const member = this.#row("SELECT * FROM members WHERE id = ?", String(id || ""));
     if (!member) return yes();
-    if (this.#lastOwner(member)) return no(409, "last_owner");
+    if (this.#count("members") === 1) return no(409, "last_person");
     for (const table of ["sessions", "known_devices", "links"]) {
       this.sql.exec(`DELETE FROM ${table} WHERE member = ?`, member.id);
     }
@@ -613,7 +596,7 @@ export class Family extends DurableObject {
 
   async phoneLeaves({ id, secret }) {
     if (!(await this.#phone(id, secret))) return no(410, "removed");
-    // Unpairing on the phone keeps its place in the list, so the owner sees it needs pairing.
+    // Unpairing on the phone keeps its place in the list, so the family sees it needs pairing.
     this.sql.exec("UPDATE phones SET hash = NULL, push = NULL, health = NULL WHERE id = ?", id);
     this.#tellSenders({ type: "family" });
     return yes();
@@ -1080,18 +1063,6 @@ export class Family extends DurableObject {
     const id = member ? member.id : this.#addMember(name);
     this.#tellSenders({ type: "family" });
     return yes(await this.#signedIn(id, device));
-  }
-
-  // Until someone says "I run this", nobody can manage phones.
-  async #claimOwner(who, { password }) {
-    if (this.#row("SELECT id FROM members WHERE owner = 1")) return no(409, "has_owner");
-    const weak = passwordProblem(password);
-    if (weak) return no(400, weak);
-    await this.#setPassword(who.id, password);
-    if (this.#row("SELECT id FROM members WHERE owner = 1")) return no(409, "has_owner");
-    this.sql.exec("UPDATE members SET owner = 1 WHERE id = ?", who.id);
-    this.#tellSenders({ type: "family" });
-    return yes({ recovery: await this.#newRecovery() });
   }
 
   #closeOldPassword() {

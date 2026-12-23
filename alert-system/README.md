@@ -50,7 +50,7 @@ What is stored, and for how long, is on the site's `/privacy` page.
 ## Phones on the first version of the app
 
 They keep ringing. They can't confirm, so the site says "sent" and never "ringing". Everyone who was
-signed in on the first site is signed in on the new one, and whoever comes first can become the owner.
+signed in on the first site is signed in on the new one. Everyone in a family is equal: anyone can add and remove phones and people.
 Moving a phone to the new app means removing the old app once, because the old signing key is gone:
 see [docs/SIGNING.md](docs/SIGNING.md).
 
