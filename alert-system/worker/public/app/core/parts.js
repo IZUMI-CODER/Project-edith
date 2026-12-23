@@ -1,7 +1,6 @@
 // Unstyled pieces shared by the sending screen and the menu pages.
 import { html, useEffect, useRef, useState, useTick, cx } from "./ui.js";
 import { readAlert } from "./status.js";
-import { MAX_MESSAGE } from "./desk.js";
 import { Icon } from "./icons.js";
 import { MAX_SECONDS } from "./voice.js";
 
@@ -49,33 +48,10 @@ export function MenuLink({ w }) {
   return html`<a class="menu-link" href="#/menu"><${Icon} name="menu" />${w.t("menu")}</a>`;
 }
 
-export function MessageBox({ s, w, desk }) {
-  return html`<label class="message-box">
-    <span class="sr-only">${w.t("message")}</span>
-    <input type="text" dir=${s.message ? "auto" : w.dir} maxlength=${MAX_MESSAGE} enterkeyhint="done" autocomplete="off"
-      placeholder=${w.t("message_hint")} value=${s.message}
-      onInput=${(e) => desk.setMessage(e.currentTarget.value)}
-      onKeyDown=${(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
-  </label>`;
-}
-
-export function quickMessages(s, w) {
-  return s.prefs.quick || w.t("quick_defaults");
-}
-
-export function Quick({ s, w, desk, limit = 8 }) {
-  const all = quickMessages(s, w).slice(0, limit);
-  if (!all.length) return null;
-  return html`<div class="quick" role="group" aria-label=${w.t("quick")}>
-    ${all.map((text) => html`<button type="button" dir="auto" aria-pressed=${s.message === text}
-      onClick=${() => desk.setMessage(s.message === text ? "" : text)}>${text}</button>`)}
-  </div>`;
-}
-
 const clock = (n) => `0:${String(n).padStart(2, "0")}`;
 
 // The microphone, always one tap away. While it's listening the bars follow the voice.
-export function Voice({ s, w, desk, children }) {
+export function Voice({ s, w, desk }) {
   const { voice } = s;
   const [playing, setPlaying] = useState(false);
   const player = useRef(null);
@@ -108,8 +84,7 @@ export function Voice({ s, w, desk, children }) {
   }
   const blocked = voice.state === "mic_blocked" || voice.state === "mic_missing";
   return html`<div class="talk">
-    <button type="button" class=${cx("mic", voice.state === "asking" && "asking")} aria-label=${w.t("record")} onClick=${desk.record}><${Icon} name="mic" size="36" /></button>
-    ${children}
+    <button type="button" class=${cx("mic", "wide", voice.state === "asking" && "asking")} onClick=${desk.record}><${Icon} name="mic" size="38" /><span>${w.t("record")}</span></button>
   </div>
   ${(blocked || voice.state === "asking") && html`<p class="mic-note" role="status">${w.t(voice.state === "asking" ? "asking_mic" : voice.state)}</p>`}`;
 }

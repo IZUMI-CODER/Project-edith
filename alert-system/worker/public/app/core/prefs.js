@@ -36,7 +36,6 @@ export function readPrefs(saved, lang) {
     lang: ["en", "ar"].includes(prefs.lang) ? prefs.lang : lang,
     // The maids who get the next alert.
     chosen: Array.isArray(prefs.chosen) ? prefs.chosen.filter((id) => typeof id === "string").slice(0, 30) : [],
-    quick: Array.isArray(prefs.quick) ? prefs.quick.filter((q) => typeof q === "string" && q.trim()).slice(0, 8) : null,
   };
 }
 

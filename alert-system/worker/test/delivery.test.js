@@ -264,7 +264,7 @@ test("stats count alerts, not tests, and only your own", async () => {
   await browser.post("/alerts", { kind: "test" });
   await phone.report(alert.id, "ringing");
   const { rows } = await browser.get("/stats");
-  assert.deepEqual(rows.map((r) => [r.alert, r.name, r.message, r.confirms, r.answered]), [[alert.id, "Lucy", "Kitchen", true, null]]);
+  assert.deepEqual(rows.map((r) => [r.alert, r.name, r.confirms, r.answered]), [[alert.id, "Lucy", true, null]]);
   assert.deepEqual((await other.get("/stats")).rows, []);
   assert.equal((await w.browser().get("/stats")).status, 401);
 });

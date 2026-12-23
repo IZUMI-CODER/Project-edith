@@ -1,6 +1,6 @@
 // The sending screen: a name, a button, and what's happening. One press sends an alert.
 import { cx, html, useEffect, useRef, useState, useTick } from "../core/ui.js";
-import { MenuLink, MessageBox, NoPhones, Notice, OtherAlert, Quick, Spoken, Voice, restingText, statusText, stoppedText, targetName, useAlert } from "../core/parts.js";
+import { MenuLink, NoPhones, Notice, OtherAlert, Spoken, Voice, restingText, statusText, stoppedText, targetName, useAlert } from "../core/parts.js";
 import { Icon } from "../core/icons.js";
 import { Dial } from "./dial.js";
 
@@ -62,11 +62,8 @@ export function lines(s, w, alert, phase, now, elapsed = Infinity) {
 
 export default function ButtonScreen({ s, w, desk }) {
   const alert = useAlert(s, desk);
-  const [adding, setAdding] = useState(false);
   const phones = desk.paired();
   const actual = phaseOf(s, alert);
-  const writing = useRef(null);
-  useEffect(() => { if (adding) writing.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [adding]);
   const began = useRef(0);
   if (s.sending) began.current = s.sending.since;
   const elapsed = Date.now() - began.current;
@@ -85,10 +82,10 @@ export default function ButtonScreen({ s, w, desk }) {
   const only = resting && ids.length === 1 && phones.find((p) => p.id === ids[0]);
   const retry = alert?.trouble.map((p) => p.id) || [];
   const said = phase === "listen" ? { say: w.t("speak_now"), sub: w.t("speak_note") }
-    : resting ? { say: w.t("press_to_alert", { name: targetName(s, w, ids, "everyone_in") }), sub: s.voice.state === "ready" ? w.t("voice_goes") : s.message ? `“${s.message}”` : null }
+    : resting ? { say: w.t("press_to_alert", { name: targetName(s, w, ids, "everyone_in") }), sub: s.voice.state === "ready" ? w.t("voice_goes") : null }
     : lines(s, w, alert, phase, desk.now(), elapsed);
 
-  const [label, press] = resting ? [w.t(phase === "listen" ? "send" : "alert"), () => { setAdding(false); desk.send("call", ids); }]
+  const [label, press] = resting ? [w.t(phase === "listen" ? "send" : "alert"), () => desk.send("call", ids)]
     : s.sending ? [w.t("cancel"), desk.giveUp]
     : s.alert.stopped || phase === "done" ? [w.t("done"), desk.close]
     : phase === "bad" ? [w.t("retry"), () => desk.retry(retry)]
@@ -111,9 +108,7 @@ export default function ButtonScreen({ s, w, desk }) {
     ${alert && !early && !s.sending && alert.phones.length > 1 && html`<ul class="each">${alert.phones.map((p) => html`<li key=${p.id} data-tone=${p.status.tone}>
       <strong dir="auto">${p.name}</strong><span>${statusText(w, p)}</span>
       ${p.status.retry && !s.alert.stopped && phase !== "bad" && html`<button type="button" class="aside" aria-label=${w.t("retry_name", { name: p.name })} onClick=${() => desk.retry([p.id])}>${w.t("retry")}</button>`}</li>`)}</ul>`}
-    ${resting && html`<${Voice} s=${s} w=${w} desk=${desk}>
-        <button type="button" class="round" aria-label=${w.t("message_hint")} aria-expanded=${adding} onClick=${() => setAdding(!adding)}><${Icon} name="write" size="26" /></button><//>
-      ${adding && s.voice.state !== "recording" && html`<div class="add" ref=${writing}><${MessageBox} s=${s} w=${w} desk=${desk} /><${Quick} s=${s} w=${w} desk=${desk} /></div>`}`}
+    ${resting && html`<${Voice} s=${s} w=${w} desk=${desk} />`}
   </main>`;
 }
 

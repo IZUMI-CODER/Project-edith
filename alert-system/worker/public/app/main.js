@@ -29,7 +29,7 @@ render(html`<${App} desk=${desk} />`, document.getElementById("app"));
 // A new version of the site takes over as soon as it has loaded, unless someone is in the
 // middle of something. Otherwise people would keep seeing the old one until next time.
 if ("serviceWorker" in navigator) {
-  const busy = () => { const s = desk.get(); return !!(s.sending || s.alert || s.message || s.recovery || s.voice.state !== "idle" || document.activeElement?.matches?.("input")); };
+  const busy = () => { const s = desk.get(); return !!(s.sending || s.alert || s.recovery || s.voice.state !== "idle" || document.activeElement?.matches?.("input")); };
   const had = !!navigator.serviceWorker.controller;
   let done = false;
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (had && !done && !busy()) { done = true; location.reload(); } });

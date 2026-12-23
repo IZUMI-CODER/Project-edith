@@ -28,7 +28,7 @@ minutes. The only button on that phone is **On my way**; answering is the only w
 there. The sender can cancel. Tap the name to tick one
 maid, several or all of them, to edit one, or to add another.
 
-**The microphone** is under the button: tap it, speak, press Send. The pencil next to it is for typing.
+**The microphone** is under the button: tap it, speak, press Send.
 
 **Stats** (in the menu) show how often each maid is alerted, how fast they answer, and when.
 

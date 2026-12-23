@@ -36,7 +36,6 @@ export function Stats({ s, w, desk }) {
         <thead><tr><th scope="col">${w.t("maid")}</th><th scope="col">${w.t("alerts")}</th><th scope="col">${w.t("stat_usual")}</th><th scope="col">${w.t("stat_answered")}</th></tr></thead>
         <tbody>${maids.map(([id, name]) => [name, readStats(rows, id, now)]).sort((a, b) => b[1].total - a[1].total).map(([name, one]) => html`<tr>
           <th scope="row" dir="auto">${name}</th><td>${one.total}</td><td>${long(one.usual)}</td><td>${one.answered === null ? "–" : `${one.answered}%`}</td></tr>`)}</tbody></table></div></section>`}
-      ${all.message && html`<section><h2>${w.t("top_message")}</h2><p><span dir="auto">“${all.message.text}”</span> ${w.t("times", { n: all.message.n })}</p></section>`}
       <p class="hint">${w.t("stats_about")}</p>`}
   <//>`;
 }

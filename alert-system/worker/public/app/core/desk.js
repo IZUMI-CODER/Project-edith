@@ -11,7 +11,6 @@ import { canRecord, MAX_SECONDS, startRecording } from "./voice.js";
 export const SETTLE_MS = 500;
 const KEEP_TRYING_MS = 2 * 60_000;
 const SHOW_AGAIN_MS = 10 * 60_000;
-const MAX_MESSAGE = 200;
 
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
@@ -22,7 +21,6 @@ export function createDesk(api, { cache, lang }) {
     online: navigator.onLine !== false,
     me: null, family: null, members: [], phones: [],
     prefs: readPrefs(null, lang),
-    message: "",
     voice: { state: "idle" },
     sending: null, // { kind, phones, since, stuck }
     alert: null, // the one on screen
@@ -168,7 +166,7 @@ export function createDesk(api, { cache, lang }) {
   let opened = 0;
   const tooSoon = () => Date.now() - opened < SETTLE_MS;
 
-  async function send(kind, ids = recipients().map((p) => p.id), words = get().message) {
+  async function send(kind, ids = recipients().map((p) => p.id)) {
     if (get().sending) return;
     if (!ids.length) { set({ problem: paired().length ? "choose_someone" : "no_phones" }); return; }
     const attempt = { id: crypto.randomUUID(), kind, phones: ids, since: Date.now(), stuck: false };
@@ -178,7 +176,7 @@ export function createDesk(api, { cache, lang }) {
     // Give the recording a moment to land first. Never hold the alert for it.
     if (voice.uploading) await Promise.race([voice.uploading, sleep(1500)]);
     const order = {
-      id: attempt.id, kind, phones: ids, message: words.trim().slice(0, MAX_MESSAGE),
+      id: attempt.id, kind, phones: ids, 
       ...(voice.state === "ready" && kind !== "test" && { voice: voice.id }),
     };
     while (get().sending?.id === attempt.id) {
@@ -187,7 +185,7 @@ export function createDesk(api, { cache, lang }) {
         // Cancelled while it was on its way: it got there anyway, so stop it.
         if (get().sending?.id !== attempt.id) { callOff(attempt.id); return; }
         opened = Date.now();
-        set({ sending: null, alert, message: "", problem: null, online: true });
+        set({ sending: null, alert, problem: null, online: true });
         if (order.voice) dropVoice();
         return;
       } catch (e) {
@@ -312,11 +310,8 @@ export function createDesk(api, { cache, lang }) {
     paired, recipients, choose,
     send, giveUp, retry, stop, close, watch,
     record, stopRecording, dropVoice, voicePeaks: () => recorder?.peaks || [],
-    setMessage: (message) => set({ message: message.slice(0, MAX_MESSAGE), problem: null }),
     setPrefs,
     showRecovery: (code, next, replaces = false) => set({ recovery: code && { code, next, replaces } }),
     clearPaired: () => set({ justPaired: null }),
   };
 }
-
-export { MAX_MESSAGE };

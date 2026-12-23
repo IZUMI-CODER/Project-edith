@@ -163,8 +163,8 @@ test("the fun lines say ringing or found only when the phone said so", async () 
 });
 
 test("saved settings are checked, and ones from the earlier looks are ignored", () => {
-  const p = readPrefs({ face: "night", color: "javascript:", shape: "square", quick: ["a", "", 3] }, "en");
-  assert.deepEqual([p.color, p.shape, p.quick, p.face], ["orange", "square", ["a"], undefined]);
+  const p = readPrefs({ face: "night", color: "javascript:", shape: "square" }, "en");
+  assert.deepEqual([p.color, p.shape, p.face], ["orange", "square", undefined]);
 });
 
 test("every word the screens ask for exists", () => {
@@ -212,15 +212,14 @@ test("the ticked maids get the alert, and the first one when nobody is ticked", 
 test("stats add up", () => {
   const now = new Date(2026, 5, 15, 15).getTime();
   const at = (ago, hour) => new Date(2026, 5, 15 - ago, hour).getTime();
-  const row = (alert, when, phone, extra) => ({ alert, at: when, message: "", stopped: false, phone, name: phone, confirms: true, answered: null, ...extra });
+  const row = (alert, when, phone, extra) => ({ alert, at: when, stopped: false, phone, name: phone, confirms: true, answered: null, ...extra });
   const rows = [
-    row("a", at(0, 13), "L", { answered: at(0, 13) + 8000, message: "Kitchen" }), row("a", at(0, 13), "M", { answered: at(0, 13) + 30_000, message: "Kitchen" }),
-    row("b", at(1, 13), "L", { answered: at(1, 13) + 12_000, message: "Kitchen" }), row("c", at(8, 9), "L", {}), row("d", at(40, 9), "L", { stopped: true }), row("e", at(2, 13), "O", { confirms: false }),
+    row("a", at(0, 13), "L", { answered: at(0, 13) + 8000 }), row("a", at(0, 13), "M", { answered: at(0, 13) + 30_000 }),
+    row("b", at(1, 13), "L", { answered: at(1, 13) + 12_000 }), row("c", at(8, 9), "L", {}), row("d", at(40, 9), "L", { stopped: true }), row("e", at(2, 13), "O", { confirms: false }),
   ];
   const all = readStats(rows, null, now);
   assert.deepEqual([all.total, all.today, all.week, all.busiest], [5, 1, 3, 13]);
   assert.deepEqual([all.days[13].n, all.days[12].n, all.days[5].n], [1, 1, 1]);
-  assert.deepEqual(all.message, { text: "Kitchen", n: 2 });
   const leila = readStats(rows, "L", now);
   assert.deepEqual([leila.total, leila.usual, leila.fastest, leila.slowest, leila.answered], [4, 8000, 8000, 12_000, 67], "cancelled ones aren't held against them");
   assert.deepEqual([readStats(rows, "O", now).usual, readStats(rows, "O", now).answered], [null, null], "the old app can't say");

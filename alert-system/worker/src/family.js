@@ -869,7 +869,7 @@ export class Family extends DurableObject {
 
   // One line for each phone each alert went to. The page does the sums, in its own time zone.
   #stats() {
-    const rows = this.#rows(`SELECT a.id AS alert, a.at, a.message, a.stopped IS NOT NULL AS stopped, d.phone, d.name, d.confirms,
+    const rows = this.#rows(`SELECT a.id AS alert, a.at, a.stopped IS NOT NULL AS stopped, d.phone, d.name, d.confirms,
       COALESCE(d.replied, d.dismissed) AS answered FROM alerts a JOIN deliveries d ON d.alert = a.id
       WHERE a.kind <> 'test' ORDER BY a.at`);
     return yes({ rows: rows.map((r) => ({ ...r, stopped: !!r.stopped, confirms: !!r.confirms })) });

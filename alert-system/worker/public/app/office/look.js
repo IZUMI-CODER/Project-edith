@@ -1,16 +1,13 @@
 // Settings: how the button looks, moves and talks. The button stays in view while you choose.
 import { html, useEffect, useRef, useState } from "../core/ui.js";
 import { COLORS, OPTIONS, paint } from "../core/prefs.js";
-import { quickMessages } from "../core/parts.js";
 import { Dial } from "../faces/dial.js";
-import { Button, Choice, Field, Form, Page } from "./parts.js";
+import { Button, Choice, Page } from "./parts.js";
 
 const any = (all) => all[Math.floor(Math.random() * all.length)];
 
 export function Look({ s, w, desk }) {
   const { prefs } = s;
-  const quick = quickMessages(s, w);
-  const [draft, setDraft] = useState(0);
   const [show, setShow] = useState(0); // goes up each time the waiting lights should run
   const [phase, setPhase] = useState("ready");
   const timer = useRef(null);
@@ -36,12 +33,6 @@ export function Look({ s, w, desk }) {
     <${Button} kind="line" onClick=${() => set(Object.fromEntries(["color", "bg", "pattern", "second", "shape", "style", "wait", "lights", "font"].map((k) => [k, any(OPTIONS[k])])))}>${w.t("surprise")}<//>
     ${pick("motion")}${pick("text", "text_size")}
     <${Choice} name="lang" legend=${w.t("language")} value=${prefs.lang} onPick=${(lang) => desk.setPrefs({ lang })} options=${[{ value: "en", label: "English" }, { value: "ar", label: "العربية" }]} />
-    <section><h2>${w.t("quick_edit")}</h2>
-      <ul class="rows order">${quick.map((text, i) => html`<li><strong dir="auto">${text}</strong>
-        <button type="button" class="aside" aria-label=${`${w.t("delete")}: ${text}`} onClick=${() => desk.setPrefs({ quick: quick.filter((_, n) => n !== i) })}>${w.t("delete")}</button></li>`)}</ul>
-      ${quick.length < 8 && html`<${Form} key=${draft} onSubmit=${(input) => { if (input.quick) { desk.setPrefs({ quick: [...quick, input.quick] }); setDraft(draft + 1); } }}>
-        <${Field} w=${w} id="quick" label=${w.t("quick_new")} maxlength="60" autocomplete="off" />
-        <${Button} kind="line" type="submit">${w.t("add")}<//><//>`}</section>
     <a class="btn" href="#/">${w.t("done")}</a>
   <//>`;
 }

@@ -63,7 +63,7 @@ Object.assign(WORDS.en, {
   // history
   stats: "Stats", stats_none: "Nothing to count yet. Send an alert first.", stats_who: "Show", alerts_total: { one: "alert in the last 90 days", other: "alerts in the last 90 days" },
   alerts_word: { one: "alert", other: "alerts" }, alerts: "Alerts", maid: "Maid", stat_today: "Today", stat_week: "Last 7 days", stat_usual: "Usual answer", stat_fastest: "Fastest answer", stat_slowest: "Slowest answer", stat_answered: "Answered",
-  secs: "{n} s", mins: "{n} min", by_day: "Last 14 days", by_hour: "Time of day", busiest: "Busiest around {time}", by_maid: "By maid", top_message: "Said most often", times: { one: "once", other: "{n} times" }, as_table: "Show as a table",
+  secs: "{n} s", mins: "{n} min", by_day: "Last 14 days", by_hour: "Time of day", busiest: "Busiest around {time}", by_maid: "By maid", as_table: "Show as a table",
   stats_old_app: "Answer times need the new app on the maid’s phone.", stats_about: "Tests aren’t counted. An answer is timed from when you press Alert.",
   history_none: "Nothing sent yet.", older: "Show older", clear_history: "Erase the history", clear_history_sure: "This erases all past alerts.", history_text: "Kept for 90 days.",
   from: "From {name}", with_voice: "with a voice message",
@@ -77,7 +77,6 @@ Object.assign(WORDS.en, {
   look_font: "Lettering", font_normal: "Normal", font_rounded: "Round", font_newspaper: "Newspaper", font_typewriter: "Typewriter",
   look_talk: "Messages while you wait", talk_funny: "Funny", talk_dramatic: "Dramatic", talk_football: "Football match", talk_plain: "Plain",
   look_motion: "Animations", motion_full: "On", motion_calm: "Off", text_normal: "Normal", text_large: "Large", text_largest: "Largest", surprise: "Surprise me", preview_hint: "Pressing the button here only shows how it moves. It sends nothing.", text_size: "Text size", language: "Language",
-  quick_edit: "Quick messages", quick_new: "New message", add: "Add",
 
   // when the server says no
   wrong_sign_in: "That didn’t match. Check the sign-in code, your name and the password.", wrong_recovery: "That didn’t match. Check the sign-in code and the recovery code.",
@@ -145,7 +144,7 @@ Object.assign(WORDS.ar, {
 
   stats: "الإحصاءات", stats_none: "لا شيء بعد. أرسل تنبيهاً أولاً.", stats_who: "اعرض", alerts_total: { one: "تنبيه في آخر 90 يوماً", few: "تنبيهات في آخر 90 يوماً", other: "تنبيهاً في آخر 90 يوماً" },
   alerts_word: { one: "تنبيه", few: "تنبيهات", other: "تنبيهاً" }, alerts: "التنبيهات", maid: "العاملة", stat_today: "اليوم", stat_week: "آخر 7 أيام", stat_usual: "الرد المعتاد", stat_fastest: "أسرع رد", stat_slowest: "أبطأ رد", stat_answered: "تم الرد",
-  secs: "{n} ث", mins: "{n} د", by_day: "آخر 14 يوماً", by_hour: "وقت اليوم", busiest: "الأكثر حوالي {time}", by_maid: "حسب العاملة", top_message: "الرسالة الأكثر", times: { one: "مرة واحدة", two: "مرتين", few: "{n} مرات", other: "{n} مرة" }, as_table: "اعرض كجدول",
+  secs: "{n} ث", mins: "{n} د", by_day: "آخر 14 يوماً", by_hour: "وقت اليوم", busiest: "الأكثر حوالي {time}", by_maid: "حسب العاملة", as_table: "اعرض كجدول",
   stats_old_app: "أوقات الرد تحتاج إلى التطبيق الجديد على هاتف العاملة.", stats_about: "لا تُحسب التجارب. يُقاس الرد من لحظة ضغط زر التنبيه.",
   history_none: "لم يُرسل شيء بعد.", older: "اعرض الأقدم", clear_history: "امحُ السجل", clear_history_sure: "يمحو هذا كل التنبيهات السابقة.", history_text: "يُحفظ 90 يوماً.",
   from: "من {name}", with_voice: "مع رسالة صوتية",
@@ -158,7 +157,6 @@ Object.assign(WORDS.ar, {
   look_font: "الخط", font_normal: "عادي", font_rounded: "مستدير", font_newspaper: "صحيفة", font_typewriter: "آلة كاتبة",
   look_talk: "الرسائل أثناء الانتظار", talk_funny: "مضحكة", talk_dramatic: "درامية", talk_football: "مباراة كرة قدم", talk_plain: "عادية",
   look_motion: "الحركات", motion_full: "مفعّلة", motion_calm: "متوقفة", text_normal: "عادي", text_large: "كبير", text_largest: "الأكبر", surprise: "فاجئني", preview_hint: "الضغط على الزر هنا يعرض الحركة فقط ولا يرسل شيئاً.", text_size: "حجم النص", language: "اللغة",
-  quick_edit: "رسائل سريعة", quick_new: "رسالة جديدة", add: "أضف",
 
   wrong_sign_in: "البيانات غير متطابقة. تحقق من رمز الدخول واسمك وكلمة المرور.", wrong_recovery: "غير متطابق. تحقق من رمز الدخول ورمز الاسترداد.",
   too_many_tries: "محاولات كثيرة. انتظر {minutes} ثم حاول مجدداً. الأجهزة المسجّلة تعمل كالمعتاد.", minutes: { one: "دقيقة", two: "دقيقتين", few: "{n} دقائق", other: "{n} دقيقة" },

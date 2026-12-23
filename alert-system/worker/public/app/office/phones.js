@@ -76,7 +76,7 @@ function Phone({ s, w, desk, phone }) {
   const missing = health ? NEEDED.filter((k) => health[k] === false) : [];
   // Watch the switches being turned on.
   useEffect(() => { const timer = setInterval(() => desk.refresh(), 6000); return () => clearInterval(timer); }, []);
-  const test = () => { desk.send("test", [phone.id], ""); location.hash = "#/"; };
+  const test = () => { desk.send("test", [phone.id]); location.hash = "#/"; };
   const state = !phone.paired ? w.t("not_paired_yet") : phone.old ? w.t("maybe_reachable") : phone.line === "off" ? w.t("last_seen", { time: w.when(phone.seen) }) : w.t("connected_now");
   return html`<${Page} w=${w} title=${phone.name} back="#/">
     ${s.justPaired === phone.id && html`<p class="joined" role="status"><${Icon} name="tick" size="30" />${w.t("connected_phone", { name: phone.name })}</p>`}

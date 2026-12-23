@@ -1,7 +1,7 @@
 // Keeps a complete copy of the site on the device, so it opens at once and without
 // internet. The list and version are written by scripts/stamp.mjs. Sign-ins, alerts and
 // voice messages never pass through here.
-const VERSION = "644448c1a738403d";
+const VERSION = "0210f44352add84f";
 const FILES = [
   "/app/base.css",
   "/app/core/api.js",

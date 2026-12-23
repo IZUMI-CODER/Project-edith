@@ -17,8 +17,7 @@ const SCRIPT = [
 ];
 
 // Two months of made-up alerts, always the same ones.
-function pastRows(phones, lang) {
-  const said = lang === "ar" ? ["المطلوب في المطبخ", "أحد عند الباب", ""] : ["Come to the kitchen", "Someone’s at the door", ""];
+function pastRows(phones) {
   const hours = [7, 8, 9, 12, 13, 13, 14, 17, 19, 20, 20, 21];
   let seed = 7;
   const next = (n) => { seed = (seed * 16807) % 2147483647; return seed % n; };
@@ -27,7 +26,7 @@ function pastRows(phones, lang) {
     const at = new Date(Date.now() - next(60) * 86_400_000).setHours(hours[next(12)], next(60), 0, 0);
     if (at > Date.now()) continue;
     const p = phones[[0, 0, 0, 1, 1, 3][next(6)]];
-    if (p) rows.push({ alert: `S${i}`, at, message: said[next(3)], stopped: false, phone: p.id, name: p.name, confirms: true, answered: next(12) ? at + 5000 + next(p.id === "P0" ? 25 : 70) * 1000 : null });
+    if (p) rows.push({ alert: `S${i}`, at, stopped: false, phone: p.id, name: p.name, confirms: true, answered: next(12) ? at + 5000 + next(p.id === "P0" ? 25 : 70) * 1000 : null });
   }
   return rows;
 }
@@ -72,7 +71,7 @@ export function demoApi(lang, { prefs = {}, latency = 180, empty = false } = {})
       return { now: Date.now(), alert: view(alert) };
     },
     "GET /alerts": () => ({ now: Date.now(), alerts: alerts.map(view), more: false }),
-    "GET /stats": () => ({ rows: pastRows(phones, lang) }),
+    "GET /stats": () => ({ rows: pastRows(phones) }),
     "DELETE /alerts": () => { alerts.length = 0; return {}; },
   };
 
