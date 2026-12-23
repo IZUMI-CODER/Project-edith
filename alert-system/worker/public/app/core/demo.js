@@ -4,8 +4,8 @@
 import { Refused } from "./api.js";
 
 const FAMILY = {
-  en: { family: "Al Rashid", me: "Huda", phones: ["Leila", "Dad", "Grandma", "Sami", "Kitchen tablet"] },
-  ar: { family: "الراشد", me: "هدى", phones: ["ليلى", "أبي", "جدتي", "سامي", "جهاز المطبخ"] },
+  en: { family: "Al Rashid", me: "Huda", phones: ["Leila", "Lucy", "Maria", "Rosa", "Anita"] },
+  ar: { family: "الراشد", me: "هدى", phones: ["ليلى", "لوسي", "ماريا", "روزا", "أنيتا"] },
 };
 // What each phone does and after how many seconds.
 const SCRIPT = [
@@ -15,6 +15,22 @@ const SCRIPT = [
   [[0.6, "received"], [1.1, "ringing"], [9, "dismissed"], [9, "reply", "ok"]],
   [], // switched off
 ];
+
+// Two months of made-up alerts, always the same ones.
+function pastRows(phones, lang) {
+  const said = lang === "ar" ? ["المطلوب في المطبخ", "أحد عند الباب", ""] : ["Come to the kitchen", "Someone’s at the door", ""];
+  const hours = [7, 8, 9, 12, 13, 13, 14, 17, 19, 20, 20, 21];
+  let seed = 7;
+  const next = (n) => { seed = (seed * 16807) % 2147483647; return seed % n; };
+  const rows = [];
+  for (let i = 0; i < 140; i++) {
+    const at = new Date(Date.now() - next(60) * 86_400_000).setHours(hours[next(12)], next(60), 0, 0);
+    if (at > Date.now()) continue;
+    const p = phones[[0, 0, 0, 1, 1, 3][next(6)]];
+    if (p) rows.push({ alert: `S${i}`, at, message: said[next(3)], stopped: false, phone: p.id, name: p.name, confirms: true, answered: next(12) ? at + 5000 + next(p.id === "P0" ? 25 : 70) * 1000 : null });
+  }
+  return rows;
+}
 
 export function demoApi(lang, { prefs = {}, latency = 180, empty = false } = {}) {
   const names = FAMILY[lang];
@@ -56,6 +72,7 @@ export function demoApi(lang, { prefs = {}, latency = 180, empty = false } = {})
       return { now: Date.now(), alert: view(alert) };
     },
     "GET /alerts": () => ({ now: Date.now(), alerts: alerts.map(view), more: false }),
+    "GET /stats": () => ({ rows: pastRows(phones, lang) }),
     "DELETE /alerts": () => { alerts.length = 0; return {}; },
   };
 

@@ -12,5 +12,5 @@ export function Face({ prefs, w, office, children }) {
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", paper);
     page.style.background = paper;
   });
-  return html`<div class=${cx("face", office && "in-office")} lang=${w.lang} dir=${w.dir} style=${css}>${children}</div>`;
+  return html`<div class=${cx("face", office ? "in-office" : "at-home")} lang=${w.lang} dir=${w.dir} style=${css}>${children}</div>`;
 }

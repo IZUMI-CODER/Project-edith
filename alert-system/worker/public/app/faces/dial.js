@@ -57,12 +57,12 @@ function shine(phase, wait, i, t, still) {
 }
 
 // phase: ready | find | ring | done | unsure | bad
-export function Dial({ prefs, phase, label, onPress, office }) {
+export function Dial({ prefs, phase, label, onPress }) {
   const svg = useRef(null);
   const drawn = useRef(null);
   useEffect(() => { drawn.current = build(svg.current, prefs); }, [prefs.shape, prefs.lights]);
   useEffect(() => {
-    const color = paint(prefs, office);
+    const color = paint(prefs);
     const lit = phase === "done" ? color.ok : color.go;
     const still = calm();
     const began = performance.now();
@@ -84,9 +84,12 @@ export function Dial({ prefs, phase, label, onPress, office }) {
     };
     draw(began);
     return () => cancelAnimationFrame(frame);
-  }, [phase, prefs.wait, prefs.shape, prefs.lights, prefs.color, prefs.bg, prefs.style, office]);
-  return html`<div class=${cx("dial", `shape-${prefs.shape}`, `style-${prefs.style}`, (phase === "find" || phase === "ring") && "down", phase === "ring" && "shaking")}>
+  }, [phase, prefs.wait, prefs.shape, prefs.lights, prefs.color, prefs.bg, prefs.style]);
+  const { pattern } = paint(prefs);
+  // The pattern spreads out from behind the button, so rings and rays start there.
+  return html`<div class="stage">${pattern && html`<div class="pattern" style=${pattern}></div>`}<div class=${cx("dial", `shape-${prefs.shape}`, `style-${prefs.style}`, (phase === "find" || phase === "ring") && "down", phase === "ring" && "shaking")}>
+    ${pattern && html`<div class="plate"></div>`}
     <svg viewBox="0 0 340 340" aria-hidden="true" ref=${svg}></svg>
     <button type="button" class="push" onClick=${onPress}>${label}</button>
-  </div>`;
+  </div></div>`;
 }

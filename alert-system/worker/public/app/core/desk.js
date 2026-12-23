@@ -2,7 +2,7 @@
 // functions; none of them sends, retries or records by itself.
 import { Refused } from "./api.js";
 import { createStore } from "./store.js";
-import { inOrder, readPrefs } from "./prefs.js";
+import { readPrefs } from "./prefs.js";
 import { readAlert } from "./status.js";
 import { canRecord, MAX_SECONDS, startRecording } from "./voice.js";
 
@@ -22,7 +22,6 @@ export function createDesk(api, { cache, lang }) {
     online: navigator.onLine !== false,
     me: null, family: null, members: [], phones: [],
     prefs: readPrefs(null, lang),
-    chosen: null, // phone ids, or null for everyone
     message: "",
     voice: { state: "idle" },
     sending: null, // { kind, phones, since, stuck }
@@ -55,9 +54,8 @@ export function createDesk(api, { cache, lang }) {
     if (saving) data = { ...data, me: { ...data.me, prefs: get().prefs } };
     set((s) => ({
       boot: "ready", expired: false, me: data.me, family: data.family, members: data.members,
-      phones: inOrder(data.phones, readPrefs(data.me.prefs, s.prefs.lang).order),
+      phones: data.phones,
       prefs: readPrefs(data.me.prefs, s.prefs.lang),
-      chosen: s.chosen && s.chosen.filter((id) => data.phones.some((p) => p.id === id && p.paired)),
     }));
   }
 
@@ -154,19 +152,15 @@ export function createDesk(api, { cache, lang }) {
   // ---- who to call ----
 
   const paired = () => get().phones.filter((p) => p.paired);
+  // Whoever is ticked. Until someone is, the first one.
   const recipients = () => {
-    const { chosen } = get();
-    return chosen ? paired().filter((p) => chosen.includes(p.id)) : paired();
+    const ticked = paired().filter((p) => get().prefs.chosen.includes(p.id));
+    return ticked.length ? ticked : paired().slice(0, 1);
   };
 
   function choose(ids) {
-    const all = paired();
-    set({ chosen: ids === null || ids.length === all.length ? null : ids, problem: null });
-  }
-
-  function toggle(id) {
-    const now_ = recipients().map((p) => p.id);
-    choose(now_.includes(id) ? now_.filter((x) => x !== id) : [...now_, id]);
+    set({ problem: null });
+    setPrefs({ chosen: ids });
   }
 
   // ---- sending ----
@@ -301,7 +295,7 @@ export function createDesk(api, { cache, lang }) {
 
   function setPrefs(change) {
     const prefs = readPrefs({ ...get().prefs, ...change }, get().prefs.lang);
-    set((s) => ({ prefs, phones: inOrder(s.phones, prefs.order) }));
+    set({ prefs });
     cache.writeLook(prefs);
     if (!get().me) return;
     set((s) => ({ me: { ...s.me, prefs } }));
@@ -315,7 +309,7 @@ export function createDesk(api, { cache, lang }) {
 
   return {
     ...store, api, now, start, refresh, enter, signedOut, leave: () => signedOut(false, true),
-    paired, recipients, choose, toggle,
+    paired, recipients, choose,
     send, giveUp, retry, stop, close, watch,
     record, stopRecording, dropVoice,
     setMessage: (message) => set({ message: message.slice(0, MAX_MESSAGE), problem: null }),

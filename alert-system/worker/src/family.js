@@ -342,6 +342,7 @@ export class Family extends DurableObject {
       case "stop": return this.#stop(who, given);
       case "alert": return this.#oneAlert(given);
       case "history": return this.#history(given);
+      case "stats": return this.#stats();
       case "clearHistory": return this.#clearHistory();
       case "addPhone": return this.#addPhone(given);
       case "phoneCode": return this.#phoneCode(given);
@@ -864,6 +865,14 @@ export class Family extends DurableObject {
     const from = Number(before) || Number.MAX_SAFE_INTEGER;
     const rows = this.#rows("SELECT * FROM alerts WHERE at < ? ORDER BY at DESC LIMIT 31", from);
     return yes({ now: this.now(), alerts: rows.slice(0, 30).map((a) => this.#alertView(a)), more: rows.length > 30 });
+  }
+
+  // One line for each phone each alert went to. The page does the sums, in its own time zone.
+  #stats() {
+    const rows = this.#rows(`SELECT a.id AS alert, a.at, a.message, a.stopped IS NOT NULL AS stopped, d.phone, d.name, d.confirms,
+      COALESCE(d.replied, d.dismissed) AS answered FROM alerts a JOIN deliveries d ON d.alert = a.id
+      WHERE a.kind <> 'test' ORDER BY a.at`);
+    return yes({ rows: rows.map((r) => ({ ...r, stopped: !!r.stopped, confirms: !!r.confirms })) });
   }
 
   #forgetOld() {

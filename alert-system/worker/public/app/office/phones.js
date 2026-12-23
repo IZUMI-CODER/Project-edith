@@ -1,6 +1,5 @@
 // Adding a phone, seeing how it's doing, and taking it away.
 import { html, useEffect, useState } from "../core/ui.js";
-import { restingText } from "../core/parts.js";
 import { Button, Field, Form, Page, QR, ShareButton, Sure, Trouble, useAction } from "./parts.js";
 
 const NEEDED = ["notifications", "battery", "fullscreen", "dnd", "alarms"];
@@ -12,21 +11,15 @@ const codes = new Map();
 
 export function Phones({ s, w, desk, route }) {
   const [id, what] = route;
-  if (id === "new") return html`<${Add} w=${w} desk=${desk} />`;
   const phone = s.phones.find((p) => p.id === id);
   if (phone && what === "code") return html`<${Code} key=${id} s=${s} w=${w} desk=${desk} phone=${phone} />`;
   if (phone) return html`<${Phone} key=${id} s=${s} w=${w} desk=${desk} phone=${phone} />`;
-  return html`<${Page} w=${w} title=${w.t("phones")}>
-    ${!s.phones.length && html`<p>${w.t("phones_none")}</p>`}
-    <ul class="rows">${s.phones.map((p) => html`<li><a class="row" href=${p.paired ? `#/phones/${p.id}` : `#/phones/${p.id}/code`}>
-      <strong dir="auto">${p.name}</strong><span class=${p.line === "off" ? "bad" : ""}>${restingText(w, p)}</span></a></li>`)}</ul>
-    <a class="btn" href="#/phones/new">${w.t("add_phone")}</a>
-  <//>`;
+  return html`<${Add} w=${w} desk=${desk} />`;
 }
 
 function Add({ w, desk }) {
   const { busy, error, run } = useAction(w, desk);
-  return html`<${Page} w=${w} title=${w.t("add_phone")} back="#/phones">
+  return html`<${Page} w=${w} title=${w.t("add_maid")} back="#/">
     <${Form} onSubmit=${(input) => run(async () => {
       const made = await desk.api.call("POST", "/phones", { name: input.phone });
       codes.set(made.phone, made);
@@ -56,7 +49,7 @@ function Code({ s, w, desk, phone }) {
 
   const renew = () => run(async () => { const next = await desk.api.call("POST", `/phones/${phone.id}/code`); codes.set(phone.id, next); setMade(next); });
   const link = made && `${location.origin}/pair#${made.code}`;
-  return html`<${Page} w=${w} title=${w.t("set_up_phone", { name: phone.name })} back="#/phones">
+  return html`<${Page} w=${w} title=${w.t("set_up_phone", { name: phone.name })} back="#/">
     ${fresh ? html`
       <p>${w.t("scan", { name: phone.name })}</p>
       <${QR} text=${link} label=${w.t("scan", { name: phone.name })} />
@@ -78,7 +71,7 @@ function Phone({ s, w, desk, phone }) {
   useEffect(() => { const timer = setInterval(() => desk.refresh(), 6000); return () => clearInterval(timer); }, []);
   const test = () => { desk.send("test", [phone.id], ""); location.hash = "#/"; };
   const state = !phone.paired ? w.t("not_paired_yet") : phone.old ? w.t("maybe_reachable") : phone.line === "off" ? w.t("last_seen", { time: w.when(phone.seen) }) : w.t("connected_now");
-  return html`<${Page} w=${w} title=${phone.name} back="#/phones">
+  return html`<${Page} w=${w} title=${phone.name} back="#/">
     <p class=${phone.line === "off" ? "bad" : ""}>${state}</p>
     ${phone.old && html`<p>${w.t("phone_old_text")}</p>`}
     ${phone.paired && !phone.old && phone.push === false && html`<p>${w.t("google_off")}</p>`}
@@ -101,8 +94,8 @@ function Phone({ s, w, desk, phone }) {
       <//>
       <div class="row-buttons">
         <a class="btn line" href=${`#/phones/${phone.id}/code`}>${w.t("new_code")}</a>
-        <${Sure} w=${w} label=${w.t("remove_phone")} text=${w.t("remove_phone_sure", { name: phone.name })} busy=${busy}
-          onYes=${() => run(async () => { await desk.api.call("DELETE", `/phones/${phone.id}`); location.hash = "#/phones"; await desk.refresh(); })} />
+        <${Sure} w=${w} label=${w.t("remove_phone", { name: phone.name })} text=${w.t("remove_phone_sure", { name: phone.name })} busy=${busy}
+          onYes=${() => run(async () => { await desk.api.call("DELETE", `/phones/${phone.id}`); location.hash = "#/"; await desk.refresh(); })} />
       </div>
     </section>
     <${Trouble} text=${error} />

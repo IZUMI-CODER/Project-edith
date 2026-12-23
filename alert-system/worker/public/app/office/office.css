@@ -54,8 +54,6 @@ a.row strong { text-decoration: underline; text-underline-offset: .2em; text-dec
 .checks .missing span { color: var(--bad); font-weight: 700; }
 .order li { display: flex; align-items: center; min-height: 3.2rem; }
 .order strong { flex: 1; font-weight: inherit; min-width: 0; overflow-wrap: break-word; }
-.order button { min-width: 48px; min-height: 48px; }
-.order button:disabled { opacity: .25; }
 
 .codes dt { color: var(--ink-soft); font-size: .92em; }
 .codes dd { margin: 0 0 1rem; font-weight: 700; font-size: 1.15em; }
@@ -77,7 +75,6 @@ a.row strong { text-decoration: underline; text-underline-offset: .2em; text-dec
 
 .log > li { padding: .8rem 0; border-top: 1px solid var(--rule); }
 .log p { margin-bottom: .2rem; }
-.log [data-kind="emergency"] strong, .log > [data-kind="emergency"] strong { color: var(--bad); }
 .log .said::before { content: "“"; } .log .said::after { content: "”"; }
 .log ul { color: var(--ink-soft); font-size: .92em; }
 .steps { counter-reset: step; }
@@ -87,7 +84,7 @@ a.row strong { text-decoration: underline; text-underline-offset: .2em; text-dec
 @media print { .no-print { display: none !important; } .in-office { background: #fff; color: #000; } }
 
 /* Settings */
-.preview { position: sticky; top: 0; z-index: 2; display: grid; place-items: center; background: var(--paper); padding: .6rem 0; }
+.preview { position: sticky; top: 0; z-index: 2; display: grid; place-items: center; padding: 1.1rem 0; margin-bottom: .8rem; overflow: hidden; isolation: isolate; border: 2px solid var(--ink-soft); border-radius: var(--radius); }
 .preview .dial { width: 10.5rem; min-width: 0; margin: 0; }
 .preview .push { font-size: 1.1rem; }
 .choice .option { position: relative; display: inline-flex; align-items: center; min-height: 46px; margin: 0 0 .5rem; padding: .4rem .9rem; border: 2px solid var(--ink-soft); border-radius: var(--radius); cursor: pointer; }
@@ -100,3 +97,20 @@ a.row strong { text-decoration: underline; text-underline-offset: .2em; text-dec
 .colors .option, .colors .option:has(:checked) { width: 46px; height: 46px; padding: 0; margin: 4px; border: 0; border-radius: 50%; background: var(--swatch); box-shadow: 0 0 0 1px var(--ink-soft); }
 .colors .option:has(:checked) { box-shadow: 0 0 0 4px var(--paper), 0 0 0 8px var(--ink); }
 .colors .option-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.colors .auto, .colors .auto:has(:checked) { width: auto; border-radius: 23px; padding: 0 1rem; }
+.colors .auto .option-text { position: static; width: auto; height: auto; overflow: visible; clip-path: none; color: var(--ink); }
+
+/* Stats */
+.big-number { font-size: 1.2em; } .big-number strong { font-size: 3em; line-height: 1; margin-inline-end: .2em; }
+.numbers { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0 1.2rem; margin: 1rem 0; }
+.numbers div { border-top: 1px solid var(--rule); padding: .6rem 0; }
+.numbers dt { color: var(--ink-soft); font-size: .92em; } .numbers dd { margin: 0; font-weight: 700; font-size: 1.5em; line-height: 1.2; }
+.readout { min-height: 1.5em; margin-bottom: .4rem; }
+.bars { display: flex; align-items: stretch; height: 9rem; border-bottom: 2px solid var(--ink-soft); touch-action: pan-y; }
+.bars i { flex: 1; display: flex; align-items: flex-end; padding: 0 1px; }
+.bars b { display: block; width: 100%; max-width: 24px; margin: 0 auto; background: var(--mark); border-radius: 4px 4px 0 0; }
+.bars i[data-on="true"] b { background: var(--ink); }
+.ends { display: flex; justify-content: space-between; color: var(--ink-soft); font-size: .88em; padding-top: .3rem; }
+summary { min-height: 44px; display: flex; align-items: center; text-decoration: underline; cursor: pointer; }
+.scroll { overflow-x: auto; } table { width: 100%; border-collapse: collapse; } th, td { text-align: start; padding: .5rem .8rem .5rem 0; border-top: 1px solid var(--rule); font-weight: 400; } [dir="rtl"] :is(th, td) { padding: .5rem 0 .5rem .8rem; }
+thead th { color: var(--ink-soft); font-size: .9em; border: 0; } tbody th { font-weight: 700; }

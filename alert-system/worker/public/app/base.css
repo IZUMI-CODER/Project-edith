@@ -21,6 +21,7 @@ a { color: inherit; }
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
+.at-home { overflow: clip; isolation: isolate; }
 .notice-space:empty { display: none; }
 .notice-action { text-decoration: underline; font-weight: 700; padding: .4rem .2rem; }
 .menu-link { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; justify-content: center; }

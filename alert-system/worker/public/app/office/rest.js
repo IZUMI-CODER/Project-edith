@@ -1,68 +1,18 @@
-// Menu, people, you and your devices, family, past alerts.
+// Menu, your account, past alerts.
 import { html, useEffect, useState } from "../core/ui.js";
+import { Refused } from "../core/api.js";
 import { readPhone } from "../core/status.js";
 import { Button, Field, Form, Link, Page, Sure, Trouble, explain, useAction } from "./parts.js";
 
-export function Menu({ s, w }) {
-  const broken = s.phones.filter((p) => p.health && ["notifications", "battery"].some((k) => p.health[k] === false)).length;
-  const items = [
-    ["look", w.t("settings")], ["phones", w.t("phones"), broken ? w.t("needs_fixing", { n: broken }) : null], ["people", w.t("people")],
-    ["history", w.t("history")], ["you", w.t("account")], ["family", w.t("family")],
-  ];
+export function Menu({ w }) {
   return html`<${Page} w=${w} title=${w.t("menu")} back="#/">
-    <ul class="rows menu">${items.map(([to, label, note]) => html`<li><a class="row" href=${`#/${to}`}><strong>${label}</strong>${note && html`<span class="bad">${note}</span>`}</a></li>`)}
+    <ul class="rows menu">${[["look", "settings"], ["stats", "stats"], ["history", "history"], ["you", "account"]].map(([to, label]) => html`<li><a class="row" href=${`#/${to}`}><strong>${w.t(label)}</strong></a></li>`)}
       <li><a class="row" href="/privacy"><strong>${w.t("privacy")}</strong></a></li></ul>
     <p class="hint">${w.t("not_911")}</p>
   <//>`;
 }
 
-export function People({ s, w, desk, route }) {
-  const person = s.members.find((m) => m.id === route[0]);
-  if (person && person.id !== s.me.id) return html`<${Person} key=${person.id} w=${w} desk=${desk} person=${person} />`;
-  if (route[0] === "new") return html`<${Invite} w=${w} desk=${desk} s=${s} />`;
-  return html`<${Page} w=${w} title=${w.t("people")}>
-    <p>${w.t("people_text")}</p>
-    <ul class="rows">${s.members.map((m) => {
-      const text = html`<strong dir="auto">${m.name}</strong><span>${m.id === s.me.id ? w.t("you") : ""}</span>`;
-      return html`<li>${m.id !== s.me.id ? html`<a class="row" href=${`#/people/${m.id}`}>${text}</a>` : html`<div class="row">${text}</div>`}</li>`;
-    })}</ul>
-    <a class="btn" href="#/people/new">${w.t("invite")}</a>
-  <//>`;
-}
-
 const joinLink = (token) => `${location.origin}/join#${token}`;
-
-function Invite({ s, w, desk }) {
-  const { busy, error, run } = useAction(w, desk);
-  const [made, setMade] = useState(null);
-  return html`<${Page} key=${!!made} w=${w} title=${w.t(made ? "link_ready" : "invite")} back="#/people">
-    <p>${w.t("invite_text")}</p>
-    ${made ? html`<${Link} w=${w} link=${joinLink(made.token)} until=${made.expires} title=${s.family.name} />`
-    : html`<${Form} onSubmit=${() => run(async () => setMade(await desk.api.call("POST", "/links")))}>
-        <${Trouble} text=${error} />
-        <${Button} type="submit" busy=${busy}>${w.t("make_link")}<//>
-      <//>`}
-  <//>`;
-}
-
-function Person({ w, desk, person }) {
-  const { busy, error, run } = useAction(w, desk);
-  const [made, setMade] = useState(null);
-  const change = (input) => run(async () => { await desk.api.call("PATCH", `/members/${person.id}`, input); await desk.refresh(); });
-  return html`<${Page} w=${w} title=${person.name} back="#/people">
-    <section>${made ? html`<p>${w.t("invite_text")}</p><${Link} w=${w} link=${joinLink(made.token)} until=${made.expires} title="Edith Alert" />`
-      : html`<${Button} busy=${busy} onClick=${() => run(async () => setMade(await desk.api.call("POST", "/links", { member: person.id })))}>${w.t("new_link_for", { name: person.name })}<//>`}</section>
-    <section><${Form} onSubmit=${(input) => change({ name: input.name })}>
-      <${Field} w=${w} id="name" label=${w.t("rename")} value=${person.name} maxlength="40" autocomplete="off" />
-      <${Button} kind="line" type="submit" busy=${busy}>${w.t("save")}<//>
-    <//></section>
-    <div class="row-buttons">
-      <${Sure} w=${w} label=${w.t("remove_person", { name: person.name })} text=${w.t("remove_person_sure", { name: person.name })} busy=${busy}
-        onYes=${() => run(async () => { await desk.api.call("DELETE", `/members/${person.id}`); location.hash = "#/people"; await desk.refresh(); })} />
-    </div>
-    <${Trouble} text=${error} />
-  <//>`;
-}
 
 export function You({ s, w, desk }) {
   const { busy, error, run } = useAction(w, desk);
@@ -71,7 +21,6 @@ export function You({ s, w, desk }) {
   const leave = () => run(async () => { await desk.api.call("DELETE", "/me/session"); desk.leave(); location.hash = "#/"; });
   const apple = /iPhone|iPad/.test(navigator.userAgent);
   return html`<${Page} w=${w} title=${w.t("account")}>
-    <dl class="codes"><dt>${w.t("your_name")}</dt><dd dir="auto">${s.me.name}</dd><dt>${w.t("family_code")}</dt><dd class="code" dir="ltr">${s.family.code}</dd></dl>
     <section><h2>${w.t("your_password")}</h2>
       ${!s.me.hasPassword && html`<p>${w.t("no_password")}</p>`}
       <${Form} onSubmit=${(input) => run(async () => { await desk.api.call("PUT", "/me/password", { current: input["current-password"], password: input["new-password"] }); setSaved(true); await desk.refresh(); })}>
@@ -80,7 +29,11 @@ export function You({ s, w, desk }) {
         <${Field} w=${w} id="new-password" type="password" label=${w.t("new_password")} hint=${w.t("password_hint")} autocomplete="new-password" />
         <${Button} kind="line" type="submit" busy=${busy}>${w.t(s.me.hasPassword ? "change_password" : "set_password")}<//>
         ${saved && html`<p role="status">${w.t("password_saved")}</p>`}
-      <//></section>
+      <//>
+      ${s.family.oldPassword && s.family.oldPassword !== "closed" && html`<p>${w.t("old_password_on")}</p>
+        <${Button} kind="line" busy=${busy} onClick=${() => run(async () => { await desk.api.call("DELETE", "/family/old-password"); await desk.refresh(); })}>${w.t("old_password_off")}<//>`}
+      <p>${w.t("new_recovery_text")}</p>
+      <${Button} kind="line" busy=${busy} onClick=${() => run(async () => desk.showRecovery((await desk.api.call("POST", "/family/recovery")).recovery, "#/you", true))}>${w.t("new_recovery")}<//></section>
     <${Trouble} text=${error} />
     <section><h2>${w.t("add_device")}</h2><p>${w.t("add_device_text")}</p>
       ${made ? html`<${Link} w=${w} link=${joinLink(made.token)} until=${made.expires} title="Edith Alert" />`
@@ -91,28 +44,14 @@ export function You({ s, w, desk }) {
         ${!d.current && html`<button type="button" class="aside" onClick=${() => run(async () => { await desk.api.call("DELETE", `/devices/${d.id}`); await desk.refresh(); })}>${w.t("sign_out_there")}</button>`}</div></li>`)}</ul>
       ${s.me.hasPassword ? html`<${Button} kind="line" busy=${busy} onClick=${leave}>${w.t("sign_out_here")}<//>`
         : html`<${Sure} w=${w} label=${w.t("sign_out_here")} text=${w.t("sign_out_sure")} confirm=${w.t("sign_out")} busy=${busy} onYes=${leave} />`}</section>
-  <//>`;
-}
-
-export function FamilyPage({ s, w, desk }) {
-  const { busy, error, run } = useAction(w, desk);
-  const save = (input) => run(async () => { await desk.api.call("PATCH", "/family", input); await desk.refresh(); });
-  return html`<${Page} w=${w} title=${w.t("family")}>
-    <${Form} onSubmit=${(input) => save({ name: input.family })}>
-      <${Field} w=${w} id="family" label=${w.t("rename_family")} value=${s.family.name} maxlength="40" autocomplete="off" />
-      <${Button} kind="line" type="submit" busy=${busy}>${w.t("save")}<//>
-    <//>
-    <fieldset class="choice"><legend>${w.t("family_language")}</legend>
-      ${[["en", "English"], ["ar", "العربية"]].map(([lang, name]) => html`<label class="option"><input type="radio" name="family-lang" checked=${s.family.lang === lang} onChange=${() => save({ lang })} /><span class="option-text">${name}</span></label>`)}</fieldset>
-    <${Trouble} text=${error} />
-    <section><h2>${w.t("recovery_code")}</h2><p>${w.t("new_recovery_text")}</p>
-      <${Button} kind="line" busy=${busy} onClick=${() => run(async () => desk.showRecovery((await desk.api.call("POST", "/family/recovery")).recovery, "#/family", true))}>${w.t("new_recovery")}<//></section>
-    ${s.family.oldPassword && html`<section><h2>${w.t("your_password")}</h2>
-      ${s.family.oldPassword === "closed" ? html`<p>${w.t("old_password_done")}</p>` : html`<p>${w.t("old_password_on")}</p>
-        <${Button} kind="line" busy=${busy} onClick=${() => run(async () => { await desk.api.call("DELETE", "/family/old-password"); await desk.refresh(); })}>${w.t("old_password_off")}<//>`}</section>`}
-    <section><h2>${w.t("delete_family")}</h2><p>${w.t("delete_family_text")}</p>
-      <${Form} onSubmit=${(input) => run(async () => { await desk.api.call("DELETE", "/family", { name: input.confirm }); desk.leave(); location.hash = "#/"; })}>
-        <${Field} w=${w} id="confirm" label=${w.t("family_name")} autocomplete="off" />
+    <section><h2>${w.t("delete_all")}</h2><p>${w.t("delete_all_text", { word: w.t("delete_word") })}</p>
+      <${Form} onSubmit=${(input) => run(async () => {
+        if ((input.confirm || "").trim().toLowerCase() !== w.t("delete_word")) throw new Refused(400, "delete_mismatch");
+        await desk.api.call("DELETE", "/family", { name: s.family.name });
+        desk.leave();
+        location.hash = "#/";
+      })}>
+        <${Field} w=${w} id="confirm" label=${w.t("type_word", { word: w.t("delete_word") })} autocomplete="off" autocapitalize="none" />
         <${Button} kind="danger" type="submit" busy=${busy}>${w.t("delete_for_good")}<//>
       <//></section>
   <//>`;

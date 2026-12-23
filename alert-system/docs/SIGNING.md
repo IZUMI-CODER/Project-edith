@@ -10,7 +10,7 @@ It can't be recovered from an installed app. So each phone needs **one** reinsta
 You need Node.js and Git for Windows, which you already used to put the site online.
 
 ```powershell
-cd C:\Users\Admin\Project-edith
+cd C:\Users\Admin\edith-new
 git pull
 node alert-system/android/scripts/make-signing-key.mjs
 ```
@@ -42,7 +42,7 @@ Ordinary pushes never reach a phone. They only test and compile.
 Do this **after** the new site is live and the first `receiver-v` release exists. Until then the old app keeps ringing,
 so there's no hurry and phones can be done on different days.
 
-1. On the site: **Menu → Phones →** the person's name **→ New code**. Leave that screen open.
+1. On the site, tap the name at the top, then **Edit** next to the maid, then **New code**. Leave that screen open.
 2. On the phone: hold the Edith Alert icon and tap **Uninstall**. From here until step 5 this phone can't ring.
 3. Scan the QR code on the site with the phone's camera and tap **Download the app**. Install it.
 4. Go back to the page and tap **Connect this phone**, or type the 8-letter code into the app.

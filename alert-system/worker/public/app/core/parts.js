@@ -5,7 +5,7 @@ import { MAX_MESSAGE } from "./desk.js";
 
 export function targetName(s, w, ids, key = "everyone") {
   const all = s.phones.filter((p) => p.paired);
-  if (ids.length > 1 && ids.length === all.length) return w.t(key);
+  if (ids.length > 2 && ids.length === all.length) return w.t(key);
   return w.names(ids.map((id) => s.phones.find((p) => p.id === id)?.name).filter(Boolean));
 }
 
@@ -107,10 +107,10 @@ export function Voice({ s, w, desk }) {
 }
 
 // What to show when there is nobody to call.
-export function NoPhones({ s, w }) {
+export function NoPhones({ w }) {
   return html`<div class="no-phones">
     <p>${w.t("no_phones")}</p>
-    <a class="go" href="#/phones">${w.t("add_first")}</a>
+    <a class="go" href="#/phones/new">${w.t("add_maid")}</a>
   </div>`;
 }
 

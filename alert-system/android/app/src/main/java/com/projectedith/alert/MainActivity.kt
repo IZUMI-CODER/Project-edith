@@ -114,7 +114,7 @@ class MainActivity : Activity() {
         if (Prefs.key(this) == null || Prefs.removed(this)) return connect(code)
         // Someone else's link mustn't be able to quietly move this phone to another family.
         AlertDialog.Builder(this)
-            .setMessage(getString(R.string.move_question, Prefs.familyName(this)))
+            .setMessage(R.string.move_question)
             .setPositiveButton(R.string.move) { _, _ -> connect(code) }
             .setNegativeButton(R.string.cancel, null)
             .show()
@@ -155,7 +155,7 @@ class MainActivity : Activity() {
 
     private fun confirmDisconnect() {
         AlertDialog.Builder(this)
-            .setMessage(getString(R.string.disconnect_question, Prefs.familyName(this)))
+            .setMessage(R.string.disconnect_question)
             .setPositiveButton(R.string.disconnect) { _, _ ->
                 thread(name = "edith-leave") {
                     Pairing.disconnect(applicationContext)
@@ -225,7 +225,7 @@ class MainActivity : Activity() {
                 }
                 setBackgroundColor(getColor(if (removed || left > 0) R.color.attention else R.color.ready))
             }
-            findViewById<TextView>(R.id.who).text = getString(R.string.who, Prefs.phoneName(this), Prefs.familyName(this))
+            findViewById<TextView>(R.id.who).text = getString(R.string.who, Prefs.phoneName(this))
             findViewById<TextView>(R.id.line).text =
                 getString(if (Prefs.directStatus == "connected") R.string.line_connected else R.string.line_connecting)
         }

@@ -14,20 +14,22 @@ Sender's browser ──► Cloudflare Worker ──┬─► direct line (WebSoc
 
 ## Using it
 
-1. Open the site and choose **Set up a family**. Write down the family code and recovery code.
-2. **Add a phone**, then scan the QR code with that phone. Tap **Download the app**, then
+1. Open the site and choose **Get started**. Write down the sign-in code and recovery code.
+2. **Add maid**, then scan the QR code with that phone. Tap **Download the app**, then
    **Connect this phone**. The code works once and runs out after 30 minutes.
 3. Turn on the switches the app lists. The site shows which ones are still missing.
 4. **Send a test.** It says it's a test on both ends.
 
-To let someone else send, open **Menu → People who can send → Invite someone** and pass on the link.
+To send from another device, open **Menu → Your account → Use another device** and open the link there.
 
 **One button, one kind of alert.** Press **Alert** and the phone rings, even on silent, for up to 5
 minutes. The only button on that phone is **On my way**; answering is the only way to silence it
-there. The sender can cancel. With several phones, swipe or use the arrows to change person; the
-first in Settings → order comes up first, and Everyone is last.
+there. The sender can cancel. Tap the name to tick one
+maid, several or all of them, to edit one, or to add another.
 
-**Settings** change the color, background, shape, style, lights, waiting animation, lettering and the
+**Stats** (in the menu) show how often each maid is alerted, how fast they answer, and when.
+
+**Settings** change the colors, background, pattern, shape, style, lights, waiting animation, lettering and the
 messages shown while waiting. They're saved with the person, so they follow them between devices.
 The fun messages follow what has really happened, and problems are always said plainly. `/demo` shows
 it all with a pretend family and sends nothing.

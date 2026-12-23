@@ -179,6 +179,7 @@ const MEMBER = [
   ["POST", /^\/alerts$/, "send"],
   ["GET", /^\/alerts$/, "history"],
   ["DELETE", /^\/alerts$/, "clearHistory"],
+  ["GET", /^\/stats$/, "stats"],
   ["GET", /^\/alerts\/(?<id>[\w-]+)$/, "alert"],
   ["POST", /^\/alerts\/(?<id>[\w-]+)\/retry$/, "retry"],
   ["POST", /^\/alerts\/(?<id>[\w-]+)\/stop$/, "stop"],

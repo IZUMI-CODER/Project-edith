@@ -255,3 +255,16 @@ test("a page still open from when there were two kinds sends an ordinary alert",
   assert.deepEqual([status, alert.kind], [200, "call"]);
   assert.equal((await phone.next("alert")).kind, "call");
 });
+
+test("stats count alerts, not tests, and only your own", async () => {
+  const { browser } = await w.family();
+  const { browser: other } = await w.family("Other", "Eve");
+  const phone = await w.pairedPhone(browser, "Lucy");
+  const { alert } = await browser.post("/alerts", { kind: "call", message: "Kitchen" });
+  await browser.post("/alerts", { kind: "test" });
+  await phone.report(alert.id, "ringing");
+  const { rows } = await browser.get("/stats");
+  assert.deepEqual(rows.map((r) => [r.alert, r.name, r.message, r.confirms, r.answered]), [[alert.id, "Lucy", "Kitchen", true, null]]);
+  assert.deepEqual((await other.get("/stats")).rows, []);
+  assert.equal((await w.browser().get("/stats")).status, 401);
+});

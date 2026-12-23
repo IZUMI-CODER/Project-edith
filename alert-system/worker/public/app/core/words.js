@@ -3,9 +3,9 @@
 
 const en = {
   // sending
-  everyone: "Everyone", everyone_in: "everyone", nobody: "Nobody",
+  everyone: "All maids", everyone_in: "all maids", nobody: "Nobody",
   alert: "Alert", press_to_alert: "Press to alert {name}", cancel: "Cancel", stop: "Stop", go_back: "Go back",
-  previous: "Previous person", next: "Next person", settings_short: "Settings",
+  settings_short: "Settings",
   funny_send: "Sending your alert", funny_find: ["Routing it through the house", "Finding {name}", "Not in the kitchen", "Checking the roof", "Looking behind the laundry"],
   funny_got: "Found the phone", funny_ring: ["Making noise", "Still making noise", "The neighbours know by now", "Louder than you shouting"], funny_done: "{name} is on the way",
   dramatic_send: "The alert leaves the building", dramatic_find: ["It crosses the hallway", "It searches for {name}", "Silence", "A phone, far away", "It climbs the stairs"],
@@ -20,8 +20,8 @@ const en = {
   play: "Play", delete: "Delete", asking_mic: "Waiting for permission to use the microphone",
   mic_blocked: "The microphone is blocked. Allow it for this site in your browser’s settings, or type a message.",
   mic_missing: "No microphone found. Type a message instead.",
-  choose_someone: "Choose at least one person.",
-  no_phones: "There are no phones to ring yet.", add_first: "Add a phone",
+  add_maid: "Add maid", who_gets_it: "Who gets the alert", tick_all: "Tick all", edit: "Edit", edit_name: "Edit {name}", finish: "Finish", finish_name: "Finish setting up {name}", choose_someone: "Choose at least one person.",
+  no_phones: "No maid added yet.",
   sending: "Sending", still_trying: "No internet. Still trying to send.", gave_up: "It didn’t go through. Check your internet and send it again.",
   offline: "No internet. You can’t send until it’s back.",
   other_alert: "{name} sent an alert at {time}", see_it: "See it",
@@ -46,8 +46,8 @@ const en = {
   needs_pairing: "Not set up yet", needs_settings: "Settings to fix on the phone",
 
   // getting around
-  menu: "Menu", back: "Back", settings: "Settings", phones: "Phones", people: "People who can send", history: "Past alerts",
-  account: "You and your devices", family: "Family", privacy: "Privacy", close: "Close", save: "Save", saved: "Saved", change: "Change",
+  menu: "Menu", back: "Back", settings: "Settings", history: "Past alerts",
+  account: "Your account", privacy: "Privacy", close: "Close", save: "Save", saved: "Saved", change: "Change",
   remove: "Remove", rename: "Rename", copy: "Copy", copied: "Copied", share: "Share", loading: "Opening", reload: "Reload",
   unreachable: "Can’t reach Edith Alert. Check your internet. This page keeps trying by itself.",
   server_trouble: "Something went wrong at our end. Try again in a minute.", bad_request: "That didn’t work. Reload the page and try again.",
@@ -55,9 +55,9 @@ const en = {
 };
 
 const ar = {
-  everyone: "الجميع", everyone_in: "الجميع", nobody: "لا أحد",
+  everyone: "كل العاملات", everyone_in: "كل العاملات", nobody: "لا أحد",
   alert: "تنبيه", press_to_alert: "اضغط لتنبيه {name}", cancel: "إلغاء", stop: "إيقاف", go_back: "رجوع",
-  previous: "الشخص السابق", next: "الشخص التالي", settings_short: "الإعدادات",
+  settings_short: "الإعدادات",
   funny_send: "جارٍ إرسال التنبيه", funny_find: ["يمرّ في أنحاء البيت", "نبحث عن {name}", "لا أحد في المطبخ", "نتفقد السطح", "ننظر خلف الغسيل"],
   funny_got: "وجدنا الهاتف", funny_ring: ["نصدر الضجيج", "ما زلنا نصدر الضجيج", "الجيران عرفوا الآن", "أعلى من صراخك"], funny_done: "{name} في الطريق",
   dramatic_send: "انطلق التنبيه", dramatic_find: ["يعبر الممر", "يبحث عن {name}", "صمت", "هاتف في مكان بعيد", "يصعد الدرج"],
@@ -72,8 +72,8 @@ const ar = {
   play: "تشغيل", delete: "حذف", asking_mic: "بانتظار الإذن باستخدام الميكروفون",
   mic_blocked: "الميكروفون محظور. اسمح به لهذا الموقع من إعدادات المتصفح، أو اكتب رسالة.",
   mic_missing: "لا يوجد ميكروفون. اكتب رسالة بدلاً من ذلك.",
-  choose_someone: "اختر شخصاً واحداً على الأقل.",
-  no_phones: "لا توجد هواتف لترنّ بعد.", add_first: "أضف هاتفاً",
+  add_maid: "أضف عاملة", who_gets_it: "من يصله التنبيه", tick_all: "اختر الكل", edit: "تعديل", edit_name: "تعديل {name}", finish: "أكمل", finish_name: "أكمل تجهيز {name}", choose_someone: "اختر شخصاً واحداً على الأقل.",
+  no_phones: "لم تُضف عاملة بعد.",
   sending: "جارٍ الإرسال", still_trying: "لا يوجد إنترنت. ما زلنا نحاول الإرسال.", gave_up: "لم يصل التنبيه. تحقق من الإنترنت وأرسله مرة أخرى.",
   offline: "لا يوجد إنترنت. لا يمكنك الإرسال حتى يعود.",
   other_alert: "أرسل {name} تنبيهاً الساعة {time}", see_it: "اعرضه",
@@ -96,8 +96,8 @@ const ar = {
   reachable: "متصل", maybe_reachable: "التطبيق القديم", unreachable_since: "غير متصل منذ {time}", never_seen: "غير متصل",
   needs_pairing: "لم يُجهَّز بعد", needs_settings: "إعدادات ناقصة على الهاتف",
 
-  menu: "القائمة", back: "رجوع", settings: "الإعدادات", phones: "الهواتف", people: "من يمكنهم الإرسال", history: "التنبيهات السابقة",
-  account: "أنت وأجهزتك", family: "العائلة", privacy: "الخصوصية", close: "إغلاق", save: "حفظ", saved: "حُفظ", change: "تغيير",
+  menu: "القائمة", back: "رجوع", settings: "الإعدادات", history: "التنبيهات السابقة",
+  account: "حسابك", privacy: "الخصوصية", close: "إغلاق", save: "حفظ", saved: "حُفظ", change: "تغيير",
   remove: "إزالة", rename: "إعادة تسمية", copy: "نسخ", copied: "نُسخ", share: "مشاركة", loading: "جارٍ الفتح", reload: "إعادة التحميل",
   unreachable: "تعذّر الوصول إلى Edith Alert. تحقق من الإنترنت. تستمر هذه الصفحة في المحاولة تلقائياً.",
   server_trouble: "حدثت مشكلة لدينا. حاول بعد دقيقة.", bad_request: "لم ينجح ذلك. أعد تحميل الصفحة وحاول مرة أخرى.",
@@ -128,6 +128,7 @@ export function speak(lang) {
     t, lang, comma: lang === "ar" ? "، " : ", ", dir: lang === "ar" ? "rtl" : "ltr",
     time: (at) => clock.format(at),
     day: (at) => day.format(at),
+    date: (at) => date.format(at),
     names: (all) => list.format(all),
     // As short as it can be without being unclear: a time today, a weekday this week, else a date.
     when(at) {

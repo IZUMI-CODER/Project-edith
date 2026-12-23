@@ -5,7 +5,8 @@ import { fileURLToPath } from "node:url";
 import { readAlert, readPhone, WAIT_FOR_RING_MS } from "../public/app/core/status.js";
 import { createDesk, SETTLE_MS } from "../public/app/core/desk.js";
 import { Unreachable } from "../public/app/core/api.js";
-import { OPTIONS, readPrefs } from "../public/app/core/prefs.js";
+import { readStats } from "../public/app/core/stats.js";
+import { contrast, OPTIONS, paint, readPrefs } from "../public/app/core/prefs.js";
 import { speak, WORDS } from "../public/app/core/words.js";
 import { stamped } from "../scripts/stamp.mjs";
 
@@ -169,8 +170,50 @@ test("saved settings are checked, and ones from the earlier looks are ignored", 
 test("every word the screens ask for exists", () => {
   const files = readdirSync(public_ + "app", { recursive: true }).filter((f) => f.endsWith(".js") && !f.includes("vendor"));
   const asked = new Set(files.flatMap((f) => [...readFileSync(`${public_}app/${f}`, "utf8").matchAll(/w\.t\("(\w+)"/g)].map((m) => m[1])));
-  for (const [key, all] of Object.entries(OPTIONS)) { asked.add(key === "text" ? "text_size" : `look_${key}`); for (const v of all) asked.add(`${key}_${v}`); }
+  for (const [key, all] of Object.entries(OPTIONS)) { asked.add(key === "text" ? "text_size" : `look_${key}`); for (const v of all) asked.add(key === "second" ? (v === "auto" ? "second_auto" : `color_${v}`) : `${key}_${v}`); }
   assert.deepEqual([...asked].filter((k) => !(k in WORDS.en)), []);
+});
+
+test("every color on every background can be read, with any second color", () => {
+  for (const bg of OPTIONS.bg) for (const color of OPTIONS.color) for (const style of OPTIONS.style) {
+    const p = paint({ ...readPrefs({ bg, color, style }, "en"), pattern: "stripes" });
+    const where = `${bg} ${color} ${style}`;
+    assert.ok(contrast(p.ink, p.paper) >= 4.5, `${where}: words ${contrast(p.ink, p.paper).toFixed(2)}`);
+    assert.ok(contrast(p.soft, p.paper) >= 4.5, `${where}: soft words`);
+    if (style !== "outline") assert.ok(contrast(p.capink, p.cap) >= 4.5, `${where}: button ${contrast(p.capink, p.cap).toFixed(2)}`);
+    assert.ok(contrast(p.go, p.paper) >= 3, `${where}: lights`);
+    assert.ok(contrast(p.css["--accent-ink"], p.css["--accent"]) >= 4.5, `${where}: menu buttons`);
+  }
+  for (const pattern of OPTIONS.pattern) assert.equal(!!paint(readPrefs({ pattern }, "en")).pattern, pattern !== "none", pattern);
+});
+
+test("the ticked maids get the alert, and the first one when nobody is ticked", async (t) => {
+  const { desk, posts } = setup(t);
+  await desk.refresh();
+  assert.deepEqual(desk.recipients().map((p) => p.id), ["p1"]);
+  desk.choose(["p1", "p2"]);
+  desk.send("call");
+  await flush();
+  assert.deepEqual(posts()[0].input.phones, ["p1", "p2"]);
+  desk.choose(["gone"]);
+  assert.deepEqual(desk.recipients().map((p) => p.id), ["p1"], "a removed maid is never the only one");
+});
+
+test("stats add up", () => {
+  const now = new Date(2026, 5, 15, 15).getTime();
+  const at = (ago, hour) => new Date(2026, 5, 15 - ago, hour).getTime();
+  const row = (alert, when, phone, extra) => ({ alert, at: when, message: "", stopped: false, phone, name: phone, confirms: true, answered: null, ...extra });
+  const rows = [
+    row("a", at(0, 13), "L", { answered: at(0, 13) + 8000, message: "Kitchen" }), row("a", at(0, 13), "M", { answered: at(0, 13) + 30_000, message: "Kitchen" }),
+    row("b", at(1, 13), "L", { answered: at(1, 13) + 12_000, message: "Kitchen" }), row("c", at(8, 9), "L", {}), row("d", at(40, 9), "L", { stopped: true }), row("e", at(2, 13), "O", { confirms: false }),
+  ];
+  const all = readStats(rows, null, now);
+  assert.deepEqual([all.total, all.today, all.week, all.busiest], [5, 1, 3, 13]);
+  assert.deepEqual([all.days[13].n, all.days[12].n, all.days[5].n], [1, 1, 1]);
+  assert.deepEqual(all.message, { text: "Kitchen", n: 2 });
+  const leila = readStats(rows, "L", now);
+  assert.deepEqual([leila.total, leila.usual, leila.fastest, leila.slowest, leila.answered], [4, 8000, 8000, 12_000, 67], "cancelled ones aren't held against them");
+  assert.deepEqual([readStats(rows, "O", now).usual, readStats(rows, "O", now).answered], [null, null], "the old app can't say");
 });
 
 test("live news that is newer than the answer to Send is not overwritten by it", async (t) => {
