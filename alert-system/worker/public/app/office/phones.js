@@ -1,5 +1,7 @@
 // Adding a phone, seeing how it's doing, and taking it away.
 import { html, useEffect, useState } from "../core/ui.js";
+import { Icon } from "../core/icons.js";
+import { restingText } from "../core/parts.js";
 import { Button, Field, Form, Page, QR, ShareButton, Sure, Trouble, useAction } from "./parts.js";
 
 const NEEDED = ["notifications", "battery", "fullscreen", "dnd", "alarms"];
@@ -14,7 +16,12 @@ export function Phones({ s, w, desk, route }) {
   const phone = s.phones.find((p) => p.id === id);
   if (phone && what === "code") return html`<${Code} key=${id} s=${s} w=${w} desk=${desk} phone=${phone} />`;
   if (phone) return html`<${Phone} key=${id} s=${s} w=${w} desk=${desk} phone=${phone} />`;
-  return html`<${Add} w=${w} desk=${desk} />`;
+  if (id === "new" || !s.phones.length) return html`<${Add} w=${w} desk=${desk} />`;
+  return html`<${Page} w=${w} title=${w.t("phones")}>
+    <ul class="rows">${s.phones.map((p) => html`<li><a class="row" href=${p.paired ? `#/phones/${p.id}` : `#/phones/${p.id}/code`}>
+      <strong dir="auto">${p.name}</strong><span class=${p.line === "off" ? "bad" : ""}>${restingText(w, p)}</span></a></li>`)}</ul>
+    <a class="btn" href="#/phones/new">${w.t("add_maid")}</a>
+  <//>`;
 }
 
 function Add({ w, desk }) {
@@ -51,13 +58,13 @@ function Code({ s, w, desk, phone }) {
   const link = made && `${location.origin}/pair#${made.code}`;
   return html`<${Page} w=${w} title=${w.t("set_up_phone", { name: phone.name })} back="#/">
     ${fresh ? html`
-      <p>${w.t("scan", { name: phone.name })}</p>
-      <${QR} text=${link} label=${w.t("scan", { name: phone.name })} />
-      <p>${w.t("or_type", { link: `${location.host}/pair` })}</p>
-      <p class="code big" dir="ltr">${made.code}</p>
+      <p>${w.t("code_type", { name: phone.name })}</p>
+      <p class="code big letters" dir="ltr" aria-label=${made.code}>${[...made.code].map((c, i) => html`<b aria-hidden="true" key=${made.code + i} style=${{ animationDelay: `${i * 60}ms` }}>${c}</b>`)}</p>
       <p class="hint">${w.t("code_runs_out", { time: w.time(made.expires) })}</p>
-      <div class="row-buttons"><${ShareButton} w=${w} link=${link} title="Edith Alert" label="send_link" /></div>
-      <p class="waiting" role="status">${w.t("waiting_phone", { name: phone.name })}</p>`
+      <p class="waiting" role="status">${w.t("waiting_phone", { name: phone.name })}</p>
+      <section><h2>${w.t("no_app")}</h2><p>${w.t("no_app_text", { name: phone.name })}</p>
+        <${QR} text=${link} label=${w.t("no_app_text", { name: phone.name })} />
+        <div class="row-buttons"><${ShareButton} w=${w} link=${link} title="Edith Alert" label="send_link" /></div></section>`
     : html`${made && html`<p>${w.t("code_ran_out")}</p>`}<${Button} busy=${busy} onClick=${renew}>${w.t("new_code")}<//>`}
     <${Trouble} text=${error} />
   <//>`;
@@ -72,6 +79,7 @@ function Phone({ s, w, desk, phone }) {
   const test = () => { desk.send("test", [phone.id], ""); location.hash = "#/"; };
   const state = !phone.paired ? w.t("not_paired_yet") : phone.old ? w.t("maybe_reachable") : phone.line === "off" ? w.t("last_seen", { time: w.when(phone.seen) }) : w.t("connected_now");
   return html`<${Page} w=${w} title=${phone.name} back="#/">
+    ${s.justPaired === phone.id && html`<p class="joined" role="status"><${Icon} name="tick" size="30" />${w.t("connected_phone", { name: phone.name })}</p>`}
     <p class=${phone.line === "off" ? "bad" : ""}>${state}</p>
     ${phone.old && html`<p>${w.t("phone_old_text")}</p>`}
     ${phone.paired && !phone.old && phone.push === false && html`<p>${w.t("google_off")}</p>`}

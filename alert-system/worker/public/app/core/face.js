@@ -9,6 +9,7 @@ export function Face({ prefs, w, office, children }) {
     page.lang = w.lang;
     page.dir = w.dir;
     page.dataset.text = prefs.text;
+    page.dataset.motion = prefs.motion;
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", paper);
     page.style.background = paper;
   });

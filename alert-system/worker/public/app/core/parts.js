@@ -2,6 +2,8 @@
 import { html, useEffect, useRef, useState, useTick, cx } from "./ui.js";
 import { readAlert } from "./status.js";
 import { MAX_MESSAGE } from "./desk.js";
+import { Icon } from "./icons.js";
+import { MAX_SECONDS } from "./voice.js";
 
 export function targetName(s, w, ids, key = "everyone") {
   const all = s.phones.filter((p) => p.paired);
@@ -44,7 +46,7 @@ export function OtherAlert({ s, w, desk }) {
 }
 
 export function MenuLink({ w }) {
-  return html`<a class="menu-link" href="#/menu">${w.t("menu")}</a>`;
+  return html`<a class="menu-link" href="#/menu"><${Icon} name="menu" />${w.t("menu")}</a>`;
 }
 
 export function MessageBox({ s, w, desk }) {
@@ -70,11 +72,14 @@ export function Quick({ s, w, desk, limit = 8 }) {
   </div>`;
 }
 
-export function Voice({ s, w, desk }) {
+const clock = (n) => `0:${String(n).padStart(2, "0")}`;
+
+// The microphone, always one tap away. While it's listening the bars follow the voice.
+export function Voice({ s, w, desk, children }) {
   const { voice } = s;
   const [playing, setPlaying] = useState(false);
   const player = useRef(null);
-  useTick(voice.state === "recording", 500);
+  useTick(voice.state === "recording", 250);
   useEffect(() => () => player.current?.pause(), []);
 
   const play = () => {
@@ -86,24 +91,46 @@ export function Voice({ s, w, desk }) {
   };
 
   if (voice.state === "recording") {
-    const n = Math.max(0, Math.floor((Date.now() - voice.since) / 1000));
-    return html`<div class="voice recording">
-      <button type="button" class="record" aria-pressed="true" onClick=${desk.stopRecording}>${w.t("stop_recording")}</button>
-      <span class="voice-text">${w.t("recording", { n })}</span>
+    const n = Math.min(MAX_SECONDS, Math.max(0, Math.floor((Date.now() - voice.since) / 1000)));
+    return html`<div class="talk on">
+      <button type="button" class="mic live" aria-label=${w.t("stop_recording")} onClick=${desk.stopRecording}><${Icon} name="stop" size="30" /></button>
+      <${Wave} live=${desk.voicePeaks} />
+      <span class="clock" role="timer">${clock(n)}</span>
     </div>`;
   }
   if (voice.state === "ready") {
-    return html`<div class="voice ready">
-      <span class="voice-text">${w.t("voice_ready", { n: voice.seconds })}</span>
-      <button type="button" class="voice-small" onClick=${play}>${playing ? w.t("stop") : w.t("play")}</button>
-      <button type="button" class="voice-small" onClick=${desk.dropVoice}>${w.t("delete")}</button>
+    return html`<div class="talk on">
+      <button type="button" class="mic small" aria-label=${playing ? w.t("stop") : w.t("play")} onClick=${play}><${Icon} name=${playing ? "stop" : "play"} size="26" /></button>
+      <${Wave} peaks=${voice.peaks} />
+      <span class="clock">${clock(voice.seconds)}</span>
+      <button type="button" class="round" aria-label=${w.t("delete")} onClick=${desk.dropVoice}><${Icon} name="bin" /></button>
     </div>`;
   }
   const blocked = voice.state === "mic_blocked" || voice.state === "mic_missing";
-  return html`<div class=${cx("voice", blocked && "blocked")}>
-    ${voice.state !== "mic_missing" && html`<button type="button" class="record" aria-pressed="false" onClick=${desk.record}>${w.t("record")}</button>`}
-    ${(blocked || voice.state === "asking") && html`<span class="voice-text" role="status">${w.t(voice.state === "asking" ? "asking_mic" : voice.state)}</span>`}
-  </div>`;
+  return html`<div class="talk">
+    <button type="button" class=${cx("mic", voice.state === "asking" && "asking")} aria-label=${w.t("record")} onClick=${desk.record}><${Icon} name="mic" size="36" /></button>
+    ${children}
+  </div>
+  ${(blocked || voice.state === "asking") && html`<p class="mic-note" role="status">${w.t(voice.state === "asking" ? "asking_mic" : voice.state)}</p>`}`;
+}
+
+const BARS = 34;
+function Wave({ live, peaks = [] }) {
+  const box = useRef(null);
+  useEffect(() => {
+    const bars = [...box.current.children];
+    const show = (all) => bars.forEach((bar, i) => { bar.style.transform = `scaleY(${Math.max(0.06, all[i] || 0)})`; });
+    if (!live) {
+      // The whole recording, squeezed into the bars.
+      show(bars.map((_, i) => { const from = Math.floor((i / BARS) * peaks.length); return Math.max(0, ...peaks.slice(from, Math.max(from + 1, Math.floor(((i + 1) / BARS) * peaks.length)))); }));
+      return undefined;
+    }
+    let frame = 0;
+    const draw = () => { const all = live(); show(bars.map((_, i) => all[all.length - BARS + i])); frame = requestAnimationFrame(draw); };
+    draw();
+    return () => cancelAnimationFrame(frame);
+  }, [live, peaks]);
+  return html`<div class="wave" aria-hidden="true" ref=${box}>${Array.from({ length: BARS }, () => html`<i></i>`)}</div>`;
 }
 
 // What to show when there is nobody to call.

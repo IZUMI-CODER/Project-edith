@@ -6,7 +6,7 @@ import { Button, Field, Form, Link, Page, Sure, Trouble, explain, useAction } fr
 
 export function Menu({ w }) {
   return html`<${Page} w=${w} title=${w.t("menu")} back="#/">
-    <ul class="rows menu">${[["look", "settings"], ["stats", "stats"], ["history", "history"], ["you", "account"]].map(([to, label]) => html`<li><a class="row" href=${`#/${to}`}><strong>${w.t(label)}</strong></a></li>`)}
+    <ul class="rows menu">${[["phones", "phones"], ["look", "settings"], ["stats", "stats"], ["history", "history"], ["you", "account"]].map(([to, label]) => html`<li><a class="row" href=${`#/${to}`}><strong>${w.t(label)}</strong></a></li>`)}
       <li><a class="row" href="/privacy"><strong>${w.t("privacy")}</strong></a></li></ul>
     <p class="hint">${w.t("not_911")}</p>
   <//>`;

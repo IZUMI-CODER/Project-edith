@@ -34,7 +34,7 @@ export function Look({ s, w, desk }) {
       options=${OPTIONS.second.map((c) => ({ value: c, label: w.t(c === "auto" ? "second_auto" : `color_${c}`), className: c === "auto" ? "auto" : "", style: { "--swatch": COLORS[c] || "transparent" } }))} />`}
     ${pick("shape")}${pick("style")}${pick("wait")}${pick("lights")}${pick("font")}${pick("talk")}
     <${Button} kind="line" onClick=${() => set(Object.fromEntries(["color", "bg", "pattern", "second", "shape", "style", "wait", "lights", "font"].map((k) => [k, any(OPTIONS[k])])))}>${w.t("surprise")}<//>
-    ${pick("text", "text_size")}
+    ${pick("motion")}${pick("text", "text_size")}
     <${Choice} name="lang" legend=${w.t("language")} value=${prefs.lang} onPick=${(lang) => desk.setPrefs({ lang })} options=${[{ value: "en", label: "English" }, { value: "ar", label: "العربية" }]} />
     <section><h2>${w.t("quick_edit")}</h2>
       <ul class="rows order">${quick.map((text, i) => html`<li><strong dir="auto">${text}</strong>

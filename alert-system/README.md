@@ -15,7 +15,8 @@ Sender's browser ──► Cloudflare Worker ──┬─► direct line (WebSoc
 ## Using it
 
 1. Open the site and choose **Get started**. Write down the sign-in code and recovery code.
-2. **Add maid**, then scan the QR code with that phone. Tap **Download the app**, then
+2. **Add maid**, type their name, and type the code into the app on their phone. No app there yet? Scan the
+   QR code below it with that phone, tap **Download the app**, then
    **Connect this phone**. The code works once and runs out after 30 minutes.
 3. Turn on the switches the app lists. The site shows which ones are still missing.
 4. **Send a test.** It says it's a test on both ends.
@@ -26,6 +27,8 @@ To send from another device, open **Menu → Your account → Use another device
 minutes. The only button on that phone is **On my way**; answering is the only way to silence it
 there. The sender can cancel. Tap the name to tick one
 maid, several or all of them, to edit one, or to add another.
+
+**The microphone** is under the button: tap it, speak, press Send. The pencil next to it is for typing.
 
 **Stats** (in the menu) show how often each maid is alerted, how fast they answer, and when.
 

@@ -21,19 +21,45 @@ export async function startRecording() {
   recorder.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
   const finished = new Promise((resolve) => { recorder.onstop = resolve; });
   recorder.start();
+  const meter = listenTo(stream);
   return {
+    peaks: meter.peaks,
     async stop() {
       if (recorder.state !== "inactive") recorder.stop();
       await finished;
+      meter.stop();
       stream.getTracks().forEach((t) => t.stop());
       const recorded = new Blob(parts, { type: recorder.mimeType || "audio/mp4" });
       return toWav(recorded).catch(() => recorded);
     },
     cancel() {
+      meter.stop();
       if (recorder.state !== "inactive") recorder.stop();
       stream.getTracks().forEach((t) => t.stop());
     },
   };
+}
+
+// Loudness from 0 to 1, noted eleven times a second, for the picture of the voice. The
+// recording doesn't depend on it.
+function listenTo(stream) {
+  const peaks = [];
+  try {
+    const context = new (window.AudioContext || window.webkitAudioContext)();
+    const ear = context.createAnalyser();
+    ear.fftSize = 1024;
+    context.createMediaStreamSource(stream).connect(ear);
+    const samples = new Uint8Array(ear.fftSize);
+    const timer = setInterval(() => {
+      ear.getByteTimeDomainData(samples);
+      let sum = 0;
+      for (const v of samples) sum += ((v - 128) / 128) ** 2;
+      peaks.push(Math.min(1, Math.sqrt(sum / samples.length) * 4.5));
+    }, 90);
+    return { peaks, stop() { clearInterval(timer); context.close().catch(() => {}); } };
+  } catch {
+    return { peaks, stop() {} };
+  }
 }
 
 // 16 kHz mono, peak-normalised so quiet speech is still clear: 30 s is about 1 MB.

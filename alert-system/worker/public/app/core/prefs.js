@@ -18,15 +18,19 @@ export const OPTIONS = {
   lights: ["dashes", "dots", "line"],
   font: ["normal", "rounded", "newspaper", "typewriter"],
   talk: ["funny", "dramatic", "football", "plain"],
+  motion: ["full", "calm"],
   text: ["normal", "large", "largest"],
 };
 
-const systemDark = () => !!globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches;
+const system = (query) => !!globalThis.matchMedia?.(query).matches;
+// How it looks until someone picks something else.
+const START = { color: "orange", bg: "full", pattern: "sunburst", second: "yellow" };
 
 export function readPrefs(saved, lang) {
   const prefs = saved && typeof saved === "object" ? saved : {};
-  const picked = Object.fromEntries(Object.entries(OPTIONS).map(([key, all]) => [key, all.includes(prefs[key]) ? prefs[key] : all[0]]));
-  if (!OPTIONS.bg.includes(prefs.bg)) picked.bg = systemDark() ? "dark" : "light";
+  const picked = Object.fromEntries(Object.entries(OPTIONS).map(([key, all]) => [key, all.includes(prefs[key]) ? prefs[key] : START[key] || all[0]]));
+  // The device's own "reduce motion" counts until the person chooses here.
+  if (!OPTIONS.motion.includes(prefs.motion)) picked.motion = system("(prefers-reduced-motion: reduce)") ? "calm" : "full";
   return {
     ...picked,
     lang: ["en", "ar"].includes(prefs.lang) ? prefs.lang : lang,

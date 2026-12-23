@@ -267,7 +267,7 @@ export function createDesk(api, { cache, lang }) {
     const id = crypto.randomUUID();
     // Upload right away, so it's usually there before Send is pressed.
     const uploading = upload(id, blob);
-    set({ voice: { state: "ready", id, seconds, url: URL.createObjectURL(blob), uploading } });
+    set({ voice: { state: "ready", id, seconds, peaks: mine.peaks || [], url: URL.createObjectURL(blob), uploading } });
   }
 
   async function upload(id, blob) {
@@ -311,7 +311,7 @@ export function createDesk(api, { cache, lang }) {
     ...store, api, now, start, refresh, enter, signedOut, leave: () => signedOut(false, true),
     paired, recipients, choose,
     send, giveUp, retry, stop, close, watch,
-    record, stopRecording, dropVoice,
+    record, stopRecording, dropVoice, voicePeaks: () => recorder?.peaks || [],
     setMessage: (message) => set({ message: message.slice(0, MAX_MESSAGE), problem: null }),
     setPrefs,
     showRecovery: (code, next, replaces = false) => set({ recovery: code && { code, next, replaces } }),

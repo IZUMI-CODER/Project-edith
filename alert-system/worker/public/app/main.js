@@ -26,6 +26,18 @@ async function moveFromFirstVersion() {
 desk.start().then(moveFromFirstVersion);
 render(html`<${App} desk=${desk} />`, document.getElementById("app"));
 
+// A new version of the site takes over as soon as it has loaded, unless someone is in the
+// middle of something. Otherwise people would keep seeing the old one until next time.
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("/sw.js").then((kept) => kept.waiting?.postMessage("take-over")).catch(() => {});
+  const busy = () => { const s = desk.get(); return !!(s.sending || s.alert || s.message || s.recovery || s.voice.state !== "idle" || document.activeElement?.matches?.("input")); };
+  const had = !!navigator.serviceWorker.controller;
+  let done = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (had && !done && !busy()) { done = true; location.reload(); } });
+  navigator.serviceWorker.register("/sw.js").then((kept) => {
+    const swap = () => { if (kept.waiting && !busy()) kept.waiting.postMessage("take-over"); };
+    swap();
+    kept.addEventListener("updatefound", () => { const next = kept.installing; next?.addEventListener("statechange", () => { if (next.state === "installed") swap(); }); });
+    setInterval(swap, 20_000);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") kept.update().catch(() => {}); });
+  }).catch(() => {});
 }

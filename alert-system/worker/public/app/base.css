@@ -30,6 +30,4 @@ a { color: inherit; }
 .voice-small { min-height: 44px; padding: 0 .7rem; text-decoration: underline; }
 .other-alert button { text-decoration: underline; min-height: 44px; font-weight: 700; }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
-}
+html[data-motion="calm"] :is(*, *::before, *::after) { animation: none !important; transition: none !important; }

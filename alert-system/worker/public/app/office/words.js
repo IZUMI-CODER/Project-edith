@@ -27,8 +27,8 @@ Object.assign(WORDS.en, {
 
   // phones
   phone_name: "Maid’s name", phone_name_hint: "For example “Lucy”.",
-  phone_iphone: "It has to be an Android phone. iPhones can’t ring yet.", get_code: "Get a code",
-  scan: "On {name}’s phone, scan this with the camera", or_type: "Or open {link} on that phone and type this code:",
+  phone_iphone: "It has to be an Android phone. iPhones can’t ring yet.", phones: "Phones", code_type: "Type this code in the app on {name}’s phone:", no_app: "No app on that phone yet?", no_app_text: "Point {name}’s camera at this to get it.", get_code: "Get a code",
+
   code_runs_out: "The code works once, until {time}.", code_ran_out: "This code has run out.", new_code: "New code", send_link: "Send the link instead",
   waiting_phone: "Waiting for {name}’s phone", connected_phone: "{name}’s phone is connected.",
   last_checks: "A few switches on {name}’s phone", last_checks_text: "In the app on that phone, press “Turn on” next to each one that’s missing. This list updates by itself.",
@@ -76,7 +76,7 @@ Object.assign(WORDS.en, {
   look_lights: "Lights", lights_dashes: "Dashes", lights_dots: "Dots", lights_line: "Solid line",
   look_font: "Lettering", font_normal: "Normal", font_rounded: "Round", font_newspaper: "Newspaper", font_typewriter: "Typewriter",
   look_talk: "Messages while you wait", talk_funny: "Funny", talk_dramatic: "Dramatic", talk_football: "Football match", talk_plain: "Plain",
-  text_normal: "Normal", text_large: "Large", text_largest: "Largest", surprise: "Surprise me", preview_hint: "Pressing the button here only shows how it moves. It sends nothing.", text_size: "Text size", language: "Language",
+  look_motion: "Animations", motion_full: "On", motion_calm: "Off", text_normal: "Normal", text_large: "Large", text_largest: "Largest", surprise: "Surprise me", preview_hint: "Pressing the button here only shows how it moves. It sends nothing.", text_size: "Text size", language: "Language",
   quick_edit: "Quick messages", quick_new: "New message", add: "Add",
 
   // when the server says no
@@ -111,8 +111,8 @@ Object.assign(WORDS.ar, {
   link_bad: "الرابط غير مكتمل. اطلبه مرة أخرى وافتحه كاملاً.",
 
   phone_name: "اسم العاملة", phone_name_hint: "مثل «لوسي».",
-  phone_iphone: "يجب أن يكون هاتف أندرويد. أجهزة آيفون لا ترنّ بعد.", get_code: "احصل على رمز",
-  scan: "على هاتف {name}، وجّه الكاميرا إلى هذا", or_type: "أو افتح {link} على ذلك الهاتف واكتب هذا الرمز:",
+  phone_iphone: "يجب أن يكون هاتف أندرويد. أجهزة آيفون لا ترنّ بعد.", phones: "الهواتف", code_type: "اكتب هذا الرمز في التطبيق على هاتف {name}:", no_app: "لا يوجد تطبيق على ذلك الهاتف؟", no_app_text: "وجّه كاميرا هاتف {name} إلى هذا للحصول عليه.", get_code: "احصل على رمز",
+
   code_runs_out: "يعمل الرمز مرة واحدة حتى {time}.", code_ran_out: "انتهت صلاحية هذا الرمز.", new_code: "رمز جديد", send_link: "أرسل الرابط بدلاً من ذلك",
   waiting_phone: "بانتظار هاتف {name}", connected_phone: "هاتف {name} متصل.",
   last_checks: "بعض الإعدادات على هاتف {name}", last_checks_text: "في التطبيق على ذلك الهاتف، اضغط «فعّل» بجانب كل إعداد ناقص. تتحدث هذه القائمة تلقائياً.",
@@ -157,7 +157,7 @@ Object.assign(WORDS.ar, {
   look_lights: "الأضواء", lights_dashes: "شرطات", lights_dots: "نقاط", lights_line: "خط متصل",
   look_font: "الخط", font_normal: "عادي", font_rounded: "مستدير", font_newspaper: "صحيفة", font_typewriter: "آلة كاتبة",
   look_talk: "الرسائل أثناء الانتظار", talk_funny: "مضحكة", talk_dramatic: "درامية", talk_football: "مباراة كرة قدم", talk_plain: "عادية",
-  text_normal: "عادي", text_large: "كبير", text_largest: "الأكبر", surprise: "فاجئني", preview_hint: "الضغط على الزر هنا يعرض الحركة فقط ولا يرسل شيئاً.", text_size: "حجم النص", language: "اللغة",
+  look_motion: "الحركات", motion_full: "مفعّلة", motion_calm: "متوقفة", text_normal: "عادي", text_large: "كبير", text_largest: "الأكبر", surprise: "فاجئني", preview_hint: "الضغط على الزر هنا يعرض الحركة فقط ولا يرسل شيئاً.", text_size: "حجم النص", language: "اللغة",
   quick_edit: "رسائل سريعة", quick_new: "رسالة جديدة", add: "أضف",
 
   wrong_sign_in: "البيانات غير متطابقة. تحقق من رمز الدخول واسمك وكلمة المرور.", wrong_recovery: "غير متطابق. تحقق من رمز الدخول ورمز الاسترداد.",

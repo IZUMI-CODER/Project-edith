@@ -187,6 +187,16 @@ test("every color on every background can be read, with any second color", () =>
   for (const pattern of OPTIONS.pattern) assert.equal(!!paint(readPrefs({ pattern }, "en")).pattern, pattern !== "none", pattern);
 });
 
+test("the search always shows, and nothing is claimed that didn't happen", async () => {
+  const { staged, SEARCH_MS } = await import("../public/app/faces/button.js");
+  assert.equal(staged("ring", 300, true), "find");
+  assert.equal(staged("unsure", 300, false), "find", "an old phone gets the search too");
+  assert.equal(staged("ring", SEARCH_MS + 100, true), "found");
+  assert.equal(staged("unsure", SEARCH_MS + 100, false), "unsure", "never 'found' if the phone didn't say so");
+  assert.equal(staged("bad", SEARCH_MS + 100, false), "bad");
+  for (const elapsed of [0, 1000, 5000, 9e9]) for (const real of ["find", "ready", "bad", "unsure"]) assert.notEqual(staged(real, elapsed, false), "ring");
+});
+
 test("the ticked maids get the alert, and the first one when nobody is ticked", async (t) => {
   const { desk, posts } = setup(t);
   await desk.refresh();

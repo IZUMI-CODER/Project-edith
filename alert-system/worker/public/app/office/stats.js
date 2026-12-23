@@ -49,7 +49,7 @@ function Bars({ w, title, note, bars, ends }) {
   const line = at === null ? note || "\u00a0" : `${bars[at].label}${w.comma}${bars[at].n} ${w.t("alerts_word", { n: bars[at].n })}`;
   return html`<section class="chart"><h2>${title}</h2><p class="readout">${line}</p>
     <div class="bars" aria-hidden="true" onPointerMove=${point} onPointerDown=${point} onPointerLeave=${() => setAt(null)}>
-      ${bars.map((b, i) => html`<i key=${i} data-on=${at === i}><b style=${{ height: `${(b.n / most) * 100}%` }}></b></i>`)}</div>
+      ${bars.map((b, i) => html`<i key=${i} data-on=${at === i}><b style=${{ height: `${(b.n / most) * 100}%`, animationDelay: `${i * 18}ms` }}></b></i>`)}</div>
     <div class="ends" aria-hidden="true">${ends.map((e) => html`<span>${e}</span>`)}</div>
     <details><summary>${w.t("as_table")}</summary><table><tbody>${bars.filter((b) => b.n).map((b) => html`<tr><th scope="row">${b.label}</th><td>${b.n}</td></tr>`)}</tbody></table></details>
   </section>`;

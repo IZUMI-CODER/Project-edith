@@ -59,7 +59,7 @@ a.row strong { text-decoration: underline; text-underline-offset: .2em; text-dec
 .codes dd { margin: 0 0 1rem; font-weight: 700; font-size: 1.15em; }
 .code { font-family: "B612 Mono", ui-monospace, monospace; letter-spacing: .04em; overflow-wrap: anywhere; }
 [dir="rtl"] .code { text-align: right; }
-.code.big { font-size: 2em; font-weight: 700; }
+.code.big { font-size: 2.5em; font-weight: 700; }
 .qr { display: block; width: min(100%, 17rem); margin: .4rem 0 1rem; border: 1px solid var(--rule); }
 .link { font-family: "B612 Mono", ui-monospace, monospace; font-size: .85em; overflow-wrap: anywhere; user-select: all; }
 .ticket { padding: 1rem; border: 2px solid var(--ink); border-radius: var(--radius); }
@@ -114,3 +114,17 @@ a.row strong { text-decoration: underline; text-underline-offset: .2em; text-dec
 summary { min-height: 44px; display: flex; align-items: center; text-decoration: underline; cursor: pointer; }
 .scroll { overflow-x: auto; } table { width: 100%; border-collapse: collapse; } th, td { text-align: start; padding: .5rem .8rem .5rem 0; border-top: 1px solid var(--rule); font-weight: 400; } [dir="rtl"] :is(th, td) { padding: .5rem 0 .5rem .8rem; }
 thead th { color: var(--ink-soft); font-size: .9em; border: 0; } tbody th { font-weight: 700; }
+
+/* Movement */
+.office, .front { animation: arrive .32s cubic-bezier(.2,1.1,.4,1); }
+.rows > li { animation: arrive .36s cubic-bezier(.2,1.1,.4,1) backwards; }
+.rows > li:nth-child(2) { animation-delay: .04s; } .rows > li:nth-child(3) { animation-delay: .08s; } .rows > li:nth-child(4) { animation-delay: .12s; } .rows > li:nth-child(n+5) { animation-delay: .16s; }
+.bars b { transform-origin: 50% 100%; animation: grow .6s cubic-bezier(.2,1.2,.4,1) backwards; }
+.btn { transition: transform .1s; } .btn:active { transform: scale(.96); }
+.code.letters { display: flex; justify-content: center; gap: .05em; padding: 1rem .5rem; letter-spacing: 0; font-size: min(2.6em, 11.5vw); border: 3px solid var(--ink); border-radius: var(--radius); }
+.letters b { animation: flip .5s cubic-bezier(.2,1.5,.4,1) backwards; }
+.joined { display: flex; align-items: center; gap: .8rem; padding: .9rem 1rem; background: #138a43; color: #fff; font-weight: 700; border-radius: var(--radius); animation: flip .6s cubic-bezier(.2,1.6,.4,1); }
+@keyframes arrive { from { transform: translateX(calc(28px * var(--side, 1))); opacity: 0; } }
+[dir="rtl"] { --side: -1; }
+@keyframes grow { from { transform: scaleY(0); } }
+@keyframes flip { from { transform: rotateX(90deg) scale(.6); opacity: 0; } }
